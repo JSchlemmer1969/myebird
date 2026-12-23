@@ -4,7 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Mi Tablero eBird</title>
-  <script src="https://jsdelivr.net"></script>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -49,12 +48,12 @@
       gap: 6px;
     }
     button:hover, .file-label:hover { background: var(--accent-hover); }
-    button.secondary {
+    button.secondary, .file-label.secondary {
       background: #fff;
       color: var(--text);
       border: 1px solid var(--border);
     }
-    button.secondary:hover { background: #f8fafc; }
+    button.secondary:hover, .file-label.secondary:hover { background: #f8fafc; }
     button.danger {
       background: #fee2e2;
       color: #b91c1c;
@@ -134,7 +133,7 @@
       color: var(--muted);
     }
     .meta-info {
-      font-size: 0.8rem;
+      font-size: 0.85rem;
       color: var(--muted);
       margin-bottom: 10px;
     }
@@ -214,11 +213,69 @@
 
     let appState = {
       checklistsCount: 0,
-      species: [], // { sci, common, count, countries: [] }
+      species: [],
       updatedAt: null
     };
 
     let photoSet = new Set();
+
+    // Lector CSV nativo compatible con comillas y saltos de línea internos
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(field);
+            field = "";
+          } else if (ch === "\r" && next === "\n") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+            i++;
+          } else if (ch === "\n" || ch === "\r") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim());
+      return rows.slice(1).filter(r => r.length > 1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = (r[idx] || "").trim();
+        });
+        return obj;
+      });
+    }
 
     function loadFromStorage() {
       try {
@@ -242,56 +299,59 @@
       const file = e.target.files[0];
       if (!file) return;
 
-      Papa.parse(file, {
-        header: true,
-        skipEmptyLines: true,
-        complete: ({ data }) => {
-          const checklists = new Set();
-          const speciesMap = new Map();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const data = parseCSV(reader.result);
+        const checklists = new Set();
+        const speciesMap = new Map();
 
-          for (const row of data) {
-            const subId = (row["Submission ID"] || "").trim();
-            if (subId) checklists.add(subId);
+        for (const row of data) {
+          const subId = row["Submission ID"] || row["ID de envío"] || "";
+          if (subId) checklists.add(subId);
 
-            // Filtramos solo especies válidas (excluye spuh, slash, híbridos)
-            const cat = (row["Category"] || "species").toLowerCase().trim();
-            if (cat !== "species") continue;
+          const cat = (row["Category"] || row["Categoría"] || "species").toLowerCase();
+          if (cat !== "species" && cat !== "especie") continue;
 
-            const sci = (row["Scientific Name"] || "").trim();
-            if (!sci) continue;
+          const sci = row["Scientific Name"] || row["Nombre científico"] || "";
+          if (!sci) continue;
 
-            const common = (row["Common Name"] || sci).trim();
-            const stateProv = (row["State/Province"] || "").trim();
-            const country = stateProv ? stateProv.split("-")[0] : "";
+          const common = row["Common Name"] || row["Nombre común"] || sci;
+          const stateProv = row["State/Province"] || row["Estado/Provincia"] || "";
+          const country = stateProv ? stateProv.split("-")[0] : "";
 
-            if (!speciesMap.has(sci)) {
-              speciesMap.set(sci, {
-                sci,
-                common,
-                count: 1,
-                countries: country ? [country] : []
-              });
-            } else {
-              const entry = speciesMap.get(sci);
-              entry.count += 1;
-              if (country && !entry.countries.includes(country)) {
-                entry.countries.push(country);
-              }
+          if (!speciesMap.has(sci)) {
+            speciesMap.set(sci, {
+              sci,
+              common,
+              count: 1,
+              countries: country ? [country] : []
+            });
+          } else {
+            const entry = speciesMap.get(sci);
+            entry.count += 1;
+            if (country && !entry.countries.includes(country)) {
+              entry.countries.push(country);
             }
           }
-
-          appState = {
-            checklistsCount: checklists.size,
-            species: [...speciesMap.values()].sort((a, b) => a.common.localeCompare(b.common, "es")),
-            updatedAt: new Date().toLocaleString("es-AR")
-          };
-
-          saveToStorage();
-          populateCountryFilter();
-          render();
-          e.target.value = "";
         }
-      });
+
+        if (speciesMap.size === 0) {
+          alert("No se encontraron especies en el archivo. Verificá que sea el archivo MyEBirdData.csv exportado de eBird.");
+          return;
+        }
+
+        appState = {
+          checklistsCount: checklists.size,
+          species: [...speciesMap.values()].sort((a, b) => a.common.localeCompare(b.common, "es")),
+          updatedAt: new Date().toLocaleString("es-AR")
+        };
+
+        saveToStorage();
+        populateCountryFilter();
+        render();
+        e.target.value = "";
+      };
+      reader.readAsText(file, "UTF-8");
     });
 
     function populateCountryFilter() {
