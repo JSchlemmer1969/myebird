@@ -2,20 +2,241 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Mi tablero eBird</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mi Tablero eBird</title>
   <script src="https://jsdelivr.net"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #16a34a;
+      --accent-hover: #15803d;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .file-label {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, .file-label:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #f8fafc; }
+    button.danger {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    button.danger:hover { background: #fecaca; }
+    input[type="file"] { display: none; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 0.85rem; color: var(--muted); }
+    .stat-value { font-size: 1.8rem; font-weight: 700; margin-top: 4px; }
+
+    .controls {
+      background: var(--card);
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .controls input, .controls select {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .controls input { flex: 1; min-width: 200px; }
+
+    .table-wrap {
+      background: var(--card);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: #f8fafc; font-size: 0.85rem; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .sci { font-style: italic; color: var(--muted); font-size: 0.9rem; }
+    .photo-toggle {
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .photo-toggle.has-photo {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .meta-info {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+  </style>
 </head>
 <body>
-  <input type="file" id="csvInput" accept=".csv" />
-  <div id="stats"></div>
-  <ul id="speciesList"></ul>
+  <div class="container">
+    <header>
+      <h1>🦜 Mi Tablero eBird</h1>
+      <div class="actions">
+        <label class="file-label">
+          📂 Subir MyEBirdData.csv
+          <input type="file" id="csvInput" accept=".csv" />
+        </label>
+        <button class="secondary" id="exportPhotosBtn" title="Descargar lista de especies con foto">💾 Respaldar fotos</button>
+        <label class="file-label secondary" title="Restaurar respaldo JSON de fotos">
+          📥 Restaurar fotos
+          <input type="file" id="importPhotosInput" accept=".json" />
+        </label>
+        <button class="danger" id="clearBtn">Borrar datos</button>
+      </div>
+    </header>
+
+    <div class="meta-info" id="lastUpdate">Sin datos cargados todavía.</div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Listas (Checklists)</div>
+        <div class="stat-value" id="statChecklists">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Especies Totales</div>
+        <div class="stat-value" id="statSpecies">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Especies con Foto</div>
+        <div class="stat-value" id="statPhotos">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Cobertura Fotográfica</div>
+        <div class="stat-value" id="statPct">0%</div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <input type="text" id="searchInput" placeholder="Buscar por nombre común o científico..." />
+      <select id="filterPhoto">
+        <option value="all">Todas las especies</option>
+        <option value="with">Solo con foto 📷</option>
+        <option value="without">Sin foto todavía</option>
+      </select>
+      <select id="filterCountry">
+        <option value="all">Todos los países/regiones</option>
+      </select>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre Común</th>
+            <th>Nombre Científico</th>
+            <th>Observaciones</th>
+            <th>Estado Foto (clic para cambiar)</th>
+          </tr>
+        </thead>
+        <tbody id="speciesTable">
+          <tr><td colspan="4" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar. Quedará guardado en este navegador.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 
   <script>
-    // Ejemplo: especies con foto (clave: nombre científico)
-    const SPECIES_WITH_PHOTOS = new Set([
-      "Troglodytes aedon",
-      "Pitangus sulphuratus"
-    ]);
+    const STORAGE_KEY_DATA = "ebird_dashboard_data_v1";
+    const STORAGE_KEY_PHOTOS = "ebird_dashboard_photos_v1";
+
+    let appState = {
+      checklistsCount: 0,
+      species: [], // { sci, common, count, countries: [] }
+      updatedAt: null
+    };
+
+    let photoSet = new Set();
+
+    function loadFromStorage() {
+      try {
+        const savedData = localStorage.getItem(STORAGE_KEY_DATA);
+        const savedPhotos = localStorage.getItem(STORAGE_KEY_PHOTOS);
+        if (savedData) appState = JSON.parse(savedData);
+        if (savedPhotos) photoSet = new Set(JSON.parse(savedPhotos));
+      } catch (e) {
+        console.error("Error leyendo localStorage:", e);
+      }
+      populateCountryFilter();
+      render();
+    }
+
+    function saveToStorage() {
+      localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
+      localStorage.setItem(STORAGE_KEY_PHOTOS, JSON.stringify([...photoSet]));
+    }
 
     document.getElementById("csvInput").addEventListener("change", (e) => {
       const file = e.target.files[0];
@@ -26,41 +247,174 @@
         skipEmptyLines: true,
         complete: ({ data }) => {
           const checklists = new Set();
-          const species = new Map();
+          const speciesMap = new Map();
 
           for (const row of data) {
-            if (row["Submission ID"]) checklists.add(row["Submission ID"]);
-            const cat = (row["Category"] || "").toLowerCase();
+            const subId = (row["Submission ID"] || "").trim();
+            if (subId) checklists.add(subId);
+
+            // Filtramos solo especies válidas (excluye spuh, slash, híbridos)
+            const cat = (row["Category"] || "species").toLowerCase().trim();
             if (cat !== "species") continue;
 
             const sci = (row["Scientific Name"] || "").trim();
             if (!sci) continue;
-            if (!species.has(sci)) {
-              species.set(sci, row["Common Name"] || sci);
+
+            const common = (row["Common Name"] || sci).trim();
+            const stateProv = (row["State/Province"] || "").trim();
+            const country = stateProv ? stateProv.split("-")[0] : "";
+
+            if (!speciesMap.has(sci)) {
+              speciesMap.set(sci, {
+                sci,
+                common,
+                count: 1,
+                countries: country ? [country] : []
+              });
+            } else {
+              const entry = speciesMap.get(sci);
+              entry.count += 1;
+              if (country && !entry.countries.includes(country)) {
+                entry.countries.push(country);
+              }
             }
           }
 
-          const totalSpecies = species.size;
-          const withPhoto = [...species.keys()].filter(s => SPECIES_WITH_PHOTOS.has(s)).length;
-          const pct = totalSpecies ? ((withPhoto / totalSpecies) * 100).toFixed(1) : 0;
+          appState = {
+            checklistsCount: checklists.size,
+            species: [...speciesMap.values()].sort((a, b) => a.common.localeCompare(b.common, "es")),
+            updatedAt: new Date().toLocaleString("es-AR")
+          };
 
-          document.getElementById("stats").innerHTML = `
-            <p><strong>Listas:</strong> ${checklists.size}</p>
-            <p><strong>Especies:</strong> ${totalSpecies}</p>
-            <p><strong>Con foto:</strong> ${withPhoto} (${pct}%)</p>
-          `;
-
-          const ul = document.getElementById("speciesList");
-          ul.innerHTML = [...species.entries()]
-            .sort((a, b) => a[1].localeCompare(b[1], "es"))
-            .map(([sci, common]) => {
-              const badge = SPECIES_WITH_PHOTOS.has(sci) ? "📷" : "—";
-              return `<li>${badge} <strong>${common}</strong> <em>(${sci})</em></li>`;
-            })
-            .join("");
+          saveToStorage();
+          populateCountryFilter();
+          render();
+          e.target.value = "";
         }
       });
     });
+
+    function populateCountryFilter() {
+      const select = document.getElementById("filterCountry");
+      const current = select.value;
+      const countries = new Set();
+      appState.species.forEach(s => s.countries.forEach(c => countries.add(c)));
+
+      select.innerHTML = `<option value="all">Todos los países (${countries.size})</option>` +
+        [...countries].sort().map(c => `<option value="${c}">${c}</option>`).join("");
+
+      if ([...countries].includes(current)) select.value = current;
+    }
+
+    function togglePhoto(sci) {
+      if (photoSet.has(sci)) {
+        photoSet.delete(sci);
+      } else {
+        photoSet.add(sci);
+      }
+      saveToStorage();
+      render();
+    }
+
+    function render() {
+      const query = document.getElementById("searchInput").value.toLowerCase().trim();
+      const photoFilter = document.getElementById("filterPhoto").value;
+      const countryFilter = document.getElementById("filterCountry").value;
+
+      const totalSpecies = appState.species.length;
+      const withPhotoTotal = appState.species.filter(s => photoSet.has(s.sci)).length;
+      const pct = totalSpecies ? ((withPhotoTotal / totalSpecies) * 100).toFixed(1) : 0;
+
+      document.getElementById("statChecklists").textContent = appState.checklistsCount.toLocaleString("es-AR");
+      document.getElementById("statSpecies").textContent = totalSpecies.toLocaleString("es-AR");
+      document.getElementById("statPhotos").textContent = withPhotoTotal.toLocaleString("es-AR");
+      document.getElementById("statPct").textContent = `${pct}%`;
+
+      document.getElementById("lastUpdate").textContent = appState.updatedAt
+        ? `Última actualización del CSV: ${appState.updatedAt} (guardado en este navegador)`
+        : "Sin datos cargados todavía.";
+
+      const tbody = document.getElementById("speciesTable");
+      if (!totalSpecies) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar.</td></tr>`;
+        return;
+      }
+
+      const filtered = appState.species.filter(s => {
+        const matchesText = s.common.toLowerCase().includes(query) || s.sci.toLowerCase().includes(query);
+        const hasPhoto = photoSet.has(s.sci);
+        const matchesPhoto = photoFilter === "all" || (photoFilter === "with" && hasPhoto) || (photoFilter === "without" && !hasPhoto);
+        const matchesCountry = countryFilter === "all" || s.countries.includes(countryFilter);
+        return matchesText && matchesPhoto && matchesCountry;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty">No hay especies que coincidan con el filtro actual.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const hasPhoto = photoSet.has(s.sci);
+        return `
+          <tr>
+            <td><strong>${s.common}</strong></td>
+            <td class="sci">${s.sci}</td>
+            <td>${s.count}</td>
+            <td>
+              <button type="button" class="photo-toggle ${hasPhoto ? "has-photo" : ""}" onclick="togglePhoto('${s.sci.replace(/'/g, "\\'")}')">
+                ${hasPhoto ? "📷 Con foto" : "⬜ Sin foto"}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("searchInput").addEventListener("input", render);
+    document.getElementById("filterPhoto").addEventListener("change", render);
+    document.getElementById("filterCountry").addEventListener("change", render);
+
+    document.getElementById("exportPhotosBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify([...photoSet], null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ebird-especies-con-foto.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("importPhotosInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(reader.result);
+          if (Array.isArray(arr)) {
+            photoSet = new Set(arr);
+            saveToStorage();
+            render();
+          }
+        } catch {
+          alert("El archivo JSON no tiene un formato válido.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      if (!confirm("¿Seguro que querés borrar los datos guardados en este navegador?")) return;
+      localStorage.removeItem(STORAGE_KEY_DATA);
+      localStorage.removeItem(STORAGE_KEY_PHOTOS);
+      appState = { checklistsCount: 0, species: [], updatedAt: null };
+      photoSet.clear();
+      populateCountryFilter();
+      render();
+    });
+
+    loadFromStorage();
   </script>
 </body>
 </html>
