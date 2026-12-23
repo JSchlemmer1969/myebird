@@ -443,7 +443,7 @@
         const hasPhoto = photoSet.has(s.sci);
         const mlIds = s.mlIds || [];
         const mlHtml = mlIds.length
-          ? `<div class="ml-links">ML: ${mlIds.slice(0, 4).map(id => `<a href="https://macaulaylibrary.org{id}" target="_blank" rel="noopener">#${id}</a>`).join("")}${mlIds.length > 4 ? ` (+${mlIds.length - 4})` : ""}</div>`
+                    ? `<div class="ml-links">ML: ${mlIds.slice(0, 4).map(id => `<a href="${'https://macaulaylibrary.org' + '/asset/' + id}" target="_blank" rel="noopener">#${id}</a>`).join("")}${mlIds.length > 4 ? ` (+${mlIds.length - 4})` : ""}</div>`
           : "";
 
         return `
