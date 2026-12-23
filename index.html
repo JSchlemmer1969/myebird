@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mi Tablero eBird v.2</title>
+  <title>Mi Tablero eBird</title>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -23,7 +23,7 @@
       padding: 20px;
       line-height: 1.5;
     }
-    .container { max-width: 960px; margin: 0 auto; }
+    .container { max-width: 1020px; margin: 0 auto; }
     header {
       display: flex;
       flex-wrap: wrap;
@@ -112,6 +112,10 @@
     th { background: #f8fafc; font-size: 0.85rem; color: var(--muted); }
     tr:last-child td { border-bottom: none; }
     .sci { font-style: italic; color: var(--muted); font-size: 0.9rem; }
+    .ml-links { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .ml-links a { color: #15803d; text-decoration: none; margin-right: 6px; }
+    .ml-links a:hover { text-decoration: underline; }
+
     .photo-toggle {
       cursor: pointer;
       user-select: none;
@@ -197,30 +201,37 @@
             <th>Nombre Común</th>
             <th>Nombre Científico</th>
             <th>Observaciones</th>
-            <th>Estado Foto (clic para cambiar)</th>
+            <th>Estado Foto / Macaulay Library</th>
           </tr>
         </thead>
         <tbody id="speciesTable">
-          <tr><td colspan="4" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar. Quedará guardado en este navegador.</td></tr>
+          <tr><td colspan="4" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar. Detectará automáticamente tus registros con <code>ML Catalog Numbers</code>.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY_DATA = "ebird_dashboard_data_v1";
-    const STORAGE_KEY_PHOTOS = "ebird_dashboard_photos_v1";
+    const STORAGE_KEY_DATA = "ebird_dashboard_data_v2";
+    const STORAGE_KEY_PHOTOS = "ebird_dashboard_photos_v2";
 
     let appState = {
       checklistsCount: 0,
-      species: [],
+      species: [], // { sci, common, count, countries: [], mlIds: [] }
       updatedAt: null
     };
 
     let photoSet = new Set();
 
-    // Lector CSV nativo compatible con comillas y saltos de línea internos
+    function detectDelimiter(firstLine) {
+      const commas = (firstLine.match(/,/g) || []).length;
+      const semicolons = (firstLine.match(/;/g) || []).length;
+      return semicolons > commas ? ";" : ",";
+    }
+
     function parseCSV(text) {
+      const firstLine = text.split(/\r?\n/)[0] || "";
+      const delimiter = detectDelimiter(firstLine);
       const rows = [];
       let row = [];
       let field = "";
@@ -242,7 +253,7 @@
         } else {
           if (ch === '"') {
             inQuotes = true;
-          } else if (ch === ",") {
+          } else if (ch === delimiter) {
             row.push(field);
             field = "";
           } else if (ch === "\r" && next === "\n") {
@@ -319,18 +330,33 @@
           const stateProv = row["State/Province"] || row["Estado/Provincia"] || "";
           const country = stateProv ? stateProv.split("-")[0] : "";
 
+          // Extraer números de catálogo de Macaulay Library (separados por espacio o coma)
+          const rawML = row["ML Catalog Numbers"] || row["Números de catálogo de ML"] || "";
+          const mlTokens = rawML
+            .split(/[\s,;]+/)
+            .map(id => id.replace(/^ML/i, "").trim())
+            .filter(id => /^\d+$/.test(id));
+
+          if (mlTokens.length > 0) {
+            photoSet.add(sci);
+          }
+
           if (!speciesMap.has(sci)) {
             speciesMap.set(sci, {
               sci,
               common,
               count: 1,
-              countries: country ? [country] : []
+              countries: country ? [country] : [],
+              mlIds: [...new Set(mlTokens)]
             });
           } else {
             const entry = speciesMap.get(sci);
             entry.count += 1;
             if (country && !entry.countries.includes(country)) {
               entry.countries.push(country);
+            }
+            for (const id of mlTokens) {
+              if (!entry.mlIds.includes(id)) entry.mlIds.push(id);
             }
           }
         }
@@ -415,6 +441,11 @@
 
       tbody.innerHTML = filtered.map(s => {
         const hasPhoto = photoSet.has(s.sci);
+        const mlIds = s.mlIds || [];
+        const mlHtml = mlIds.length
+          ? `<div class="ml-links">ML: ${mlIds.slice(0, 4).map(id => `<a href="https://macaulaylibrary.org{id}" target="_blank" rel="noopener">#${id}</a>`).join("")}${mlIds.length > 4 ? ` (+${mlIds.length - 4})` : ""}</div>`
+          : "";
+
         return `
           <tr>
             <td><strong>${s.common}</strong></td>
@@ -424,6 +455,7 @@
               <button type="button" class="photo-toggle ${hasPhoto ? "has-photo" : ""}" onclick="togglePhoto('${s.sci.replace(/'/g, "\\'")}')">
                 ${hasPhoto ? "📷 Con foto" : "⬜ Sin foto"}
               </button>
+              ${mlHtml}
             </td>
           </tr>
         `;
