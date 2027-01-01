@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mi Tablero eBird v.2.3</title>
+  <title>Mi Tablero eBird v2.5</title>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -146,7 +146,7 @@
 <body>
   <div class="container">
     <header>
-      <h1>🦜 Mi Tablero eBird</h1>
+      <h1>🦜 Mi Tablero eBird v2.5</h1>
       <div class="actions">
         <label class="file-label">
           📂 Subir MyEBirdData.csv
@@ -212,11 +212,12 @@
   </div>
 
   <script>
-    const STORAGE_KEY_DATA = "ebird_dashboard_data_v3";
+    const STORAGE_KEY_DATA = "ebird_dashboard_data_v4";
     const STORAGE_KEY_PHOTOS = "ebird_dashboard_photos_v3";
 
     let appState = {
       checklistsCount: 0,
+      countryChecklists: {},
       species: [],
       updatedAt: null
     };
@@ -324,11 +325,21 @@
       reader.onload = () => {
         const data = parseCSV(reader.result);
         const checklists = new Set();
+        const checklistsByCountry = {};
         const speciesMap = new Map();
 
         for (const row of data) {
           const subId = row["Submission ID"] || row["ID de envío"] || "";
-          if (subId) checklists.add(subId);
+          const stateProv = row["State/Province"] || row["Estado/Provincia"] || "";
+          const country = stateProv ? stateProv.split("-")[0].trim() : "";
+
+          if (subId) {
+            checklists.add(subId);
+            if (country) {
+              if (!checklistsByCountry[country]) checklistsByCountry[country] = new Set();
+              checklistsByCountry[country].add(subId);
+            }
+          }
 
           const cat = (row["Category"] || row["Categoría"] || "species").toLowerCase();
           if (cat !== "species" && cat !== "especie") continue;
@@ -337,8 +348,6 @@
           if (!sci) continue;
 
           const common = row["Common Name"] || row["Nombre común"] || sci;
-          const stateProv = row["State/Province"] || row["Estado/Provincia"] || "";
-          const country = stateProv ? stateProv.split("-")[0] : "";
 
           const mlKey = Object.keys(row).find(k => /ml\s*catalog|cat[aá]logo.*ml/i.test(k));
           const rawML = mlKey ? (row[mlKey] || "") : "";
@@ -356,14 +365,19 @@
               sci,
               common,
               count: 1,
+              countryCounts: country ? { [country]: 1 } : {},
               countries: country ? [country] : [],
               mlIds: [...new Set(mlTokens)]
             });
           } else {
             const entry = speciesMap.get(sci);
             entry.count += 1;
-            if (country && !entry.countries.includes(country)) {
-              entry.countries.push(country);
+            if (country) {
+              if (!entry.countryCounts) entry.countryCounts = {};
+              entry.countryCounts[country] = (entry.countryCounts[country] || 0) + 1;
+              if (!entry.countries.includes(country)) {
+                entry.countries.push(country);
+              }
             }
             for (const id of mlTokens) {
               if (!entry.mlIds.includes(id)) entry.mlIds.push(id);
@@ -376,8 +390,14 @@
           return;
         }
 
+        const countryChecklistsCount = {};
+        for (const [c, set] of Object.entries(checklistsByCountry)) {
+          countryChecklistsCount[c] = set.size;
+        }
+
         appState = {
           checklistsCount: checklists.size,
+          countryChecklists: countryChecklistsCount,
           species: [...speciesMap.values()].sort((a, b) => a.common.localeCompare(b.common, "es")),
           updatedAt: new Date().toLocaleString("es-AR")
         };
@@ -421,12 +441,21 @@
       const photoFilter = document.getElementById("filterPhoto").value;
       const countryFilter = document.getElementById("filterCountry").value;
 
-      const totalSpecies = appState.species.length;
-      const withPhotoTotal = appState.species.filter(s => photoSet.has(s.sci)).length;
+      // Especies base según el país seleccionado
+      const speciesByCountry = countryFilter === "all"
+        ? appState.species
+        : appState.species.filter(s => s.countries.includes(countryFilter));
+
+      const checklistsToShow = countryFilter === "all"
+        ? appState.checklistsCount
+        : ((appState.countryChecklists && appState.countryChecklists[countryFilter]) || 0);
+
+      const totalSpecies = speciesByCountry.length;
+      const withPhotoTotal = speciesByCountry.filter(s => photoSet.has(s.sci)).length;
       const withoutPhotoTotal = totalSpecies - withPhotoTotal;
       const pct = totalSpecies ? ((withPhotoTotal / totalSpecies) * 100).toFixed(1) : 0;
 
-      document.getElementById("statChecklists").textContent = appState.checklistsCount.toLocaleString("es-AR");
+      document.getElementById("statChecklists").textContent = checklistsToShow.toLocaleString("es-AR");
       document.getElementById("statSpecies").textContent = totalSpecies.toLocaleString("es-AR");
       document.getElementById("statPhotos").textContent = withPhotoTotal.toLocaleString("es-AR");
       document.getElementById("statWithoutPhotos").textContent = withoutPhotoTotal.toLocaleString("es-AR");
@@ -437,17 +466,16 @@
         : "Sin datos cargados todavía.";
 
       const tbody = document.getElementById("speciesTable");
-      if (!totalSpecies) {
+      if (!appState.species.length) {
         tbody.innerHTML = `<tr><td colspan="4" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar.</td></tr>`;
         return;
       }
 
-      const filtered = appState.species.filter(s => {
+      const filtered = speciesByCountry.filter(s => {
         const matchesText = s.common.toLowerCase().includes(query) || s.sci.toLowerCase().includes(query);
         const hasPhoto = photoSet.has(s.sci);
         const matchesPhoto = photoFilter === "all" || (photoFilter === "with" && hasPhoto) || (photoFilter === "without" && !hasPhoto);
-        const matchesCountry = countryFilter === "all" || s.countries.includes(countryFilter);
-        return matchesText && matchesPhoto && matchesCountry;
+        return matchesText && matchesPhoto;
       });
 
       if (!filtered.length) {
@@ -463,11 +491,15 @@
           ? `<div class="ml-links">ML: ${mlIds.slice(0, 4).map(id => `<a href="${mlBaseUrl}${id}" target="_blank" rel="noopener">#${id}</a>`).join("")}${mlIds.length > 4 ? ` (+${mlIds.length - 4})` : ""}</div>`
           : "";
 
+        const obsCount = countryFilter === "all"
+          ? s.count
+          : ((s.countryCounts && s.countryCounts[countryFilter]) || s.count);
+
         return `
           <tr>
             <td><strong>${s.common}</strong></td>
             <td class="sci">${s.sci}</td>
-            <td>${s.count}</td>
+            <td>${obsCount}</td>
             <td>
               <button type="button" class="photo-toggle ${hasPhoto ? "has-photo" : ""}" onclick="togglePhoto('${s.sci.replace(/'/g, "\\'")}')">
                 ${hasPhoto ? "📷 Con foto" : "⬜ Sin foto"}
@@ -484,10 +516,15 @@
     document.getElementById("filterCountry").addEventListener("change", render);
 
     document.getElementById("exportPhotosBtn").addEventListener("click", () => {
-      const speciesWithPhotos = appState.species.filter(s => photoSet.has(s.sci));
+      const countryFilter = document.getElementById("filterCountry").value;
+      const baseList = countryFilter === "all"
+        ? appState.species
+        : appState.species.filter(s => s.countries.includes(countryFilter));
+
+      const speciesWithPhotos = baseList.filter(s => photoSet.has(s.sci));
 
       if (speciesWithPhotos.length === 0) {
-        alert("Todavía no hay especies marcadas con foto para descargar.");
+        alert("Todavía no hay especies marcadas con foto para descargar en esta selección.");
         return;
       }
 
@@ -517,7 +554,8 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "ebird-especies-con-foto.csv";
+      const suffix = countryFilter === "all" ? "" : `-${countryFilter.toLowerCase()}`;
+      a.download = `ebird-especies-con-foto${suffix}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -526,7 +564,7 @@
       if (!confirm("¿Seguro que querés borrar los datos guardados en este navegador?")) return;
       localStorage.removeItem(STORAGE_KEY_DATA);
       localStorage.removeItem(STORAGE_KEY_PHOTOS);
-      appState = { checklistsCount: 0, species: [], updatedAt: null };
+      appState = { checklistsCount: 0, countryChecklists: {}, species: [], updatedAt: null };
       photoSet.clear();
       populateCountryFilter();
       render();
