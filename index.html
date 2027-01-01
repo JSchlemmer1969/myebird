@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mi Tablero eBird v2.0</title>
+  <title>Mi Tablero eBird v.2.3</title>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -63,7 +63,7 @@
 
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 14px;
       margin-bottom: 20px;
     }
@@ -171,6 +171,10 @@
       <div class="stat-card">
         <div class="stat-label">Especies con Foto</div>
         <div class="stat-value" id="statPhotos">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Especies sin Foto</div>
+        <div class="stat-value" id="statWithoutPhotos">0</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Cobertura Fotográfica</div>
@@ -419,11 +423,13 @@
 
       const totalSpecies = appState.species.length;
       const withPhotoTotal = appState.species.filter(s => photoSet.has(s.sci)).length;
+      const withoutPhotoTotal = totalSpecies - withPhotoTotal;
       const pct = totalSpecies ? ((withPhotoTotal / totalSpecies) * 100).toFixed(1) : 0;
 
       document.getElementById("statChecklists").textContent = appState.checklistsCount.toLocaleString("es-AR");
       document.getElementById("statSpecies").textContent = totalSpecies.toLocaleString("es-AR");
       document.getElementById("statPhotos").textContent = withPhotoTotal.toLocaleString("es-AR");
+      document.getElementById("statWithoutPhotos").textContent = withoutPhotoTotal.toLocaleString("es-AR");
       document.getElementById("statPct").textContent = `${pct}%`;
 
       document.getElementById("lastUpdate").textContent = appState.updatedAt
