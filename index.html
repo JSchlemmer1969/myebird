@@ -55,7 +55,6 @@
 
     .container { max-width: 1120px; margin: 0 auto; }
 
-    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -153,7 +152,6 @@
       display: inline-block;
     }
 
-    /* Stats Grid */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -199,7 +197,6 @@
       transition: width 0.4s ease;
     }
 
-    /* Controls Bar */
     .controls {
       position: sticky;
       top: 12px;
@@ -280,7 +277,7 @@
       color: var(--text);
       cursor: pointer;
       outline: none;
-      max-width: 220px;
+      max-width: 230px;
     }
     select:focus { border-color: var(--accent); }
     select:disabled {
@@ -288,7 +285,6 @@
       cursor: not-allowed;
     }
 
-    /* Table */
     .table-wrap {
       background: var(--card);
       border-radius: var(--radius);
@@ -401,7 +397,6 @@
       font-size: 0.95rem;
     }
 
-    /* Botón flotante volver arriba */
     .back-to-top {
       position: fixed;
       bottom: 24px;
@@ -530,13 +525,12 @@
 
     let appState = {
       checklistsCount: 0,
-      scopedChecklists: {}, // { "AR": 120, "AR-X": 95, "AR-X|Capital": 40 }
-      geoHierarchy: {},     // { "AR": { "AR-X": ["Capital", "Punilla"] } }
+      scopedChecklists: {},
+      geoHierarchy: {},
       species: [],
       updatedAt: null
     };
 
-    // Claves en formato: "ALL::Sci", "AR::Sci", "AR-X::Sci", "AR-X|Capital::Sci"
     let photoSet = new Set();
     let currentPhotoFilter = "all";
 
@@ -550,39 +544,107 @@
       }
     }
 
-    // Nombres legibles para provincias argentinas (ISO 3166-2:AR)
+    // Diccionario de provincias/estados en español (Argentina, Sudamérica, España y EE. UU.)
     const STATE_NAMES = {
-      "AR-A": "Salta",
-      "AR-B": "Buenos Aires",
-      "AR-C": "Ciudad Autónoma de Buenos Aires",
-      "AR-D": "San Luis",
-      "AR-E": "Entre Ríos",
-      "AR-F": "La Rioja",
-      "AR-G": "Santiago del Estero",
-      "AR-H": "Chaco",
-      "AR-J": "San Juan",
-      "AR-K": "Catamarca",
-      "AR-L": "La Pampa",
-      "AR-M": "Mendoza",
-      "AR-N": "Misiones",
-      "AR-P": "Formosa",
-      "AR-Q": "Neuquén",
-      "AR-R": "Río Negro",
-      "AR-S": "Santa Fe",
-      "AR-T": "Tucumán",
-      "AR-U": "Chubut",
-      "AR-V": "Tierra del Fuego",
-      "AR-W": "Corrientes",
-      "AR-X": "Córdoba",
-      "AR-Y": "Jujuy",
-      "AR-Z": "Santa Cruz"
+      // Argentina
+      "AR-A": "Salta", "AR-B": "Buenos Aires", "AR-C": "Ciudad Autónoma de Buenos Aires",
+      "AR-D": "San Luis", "AR-E": "Entre Ríos", "AR-F": "La Rioja",
+      "AR-G": "Santiago del Estero", "AR-H": "Chaco", "AR-J": "San Juan",
+      "AR-K": "Catamarca", "AR-L": "La Pampa", "AR-M": "Mendoza",
+      "AR-N": "Misiones", "AR-P": "Formosa", "AR-Q": "Neuquén",
+      "AR-R": "Río Negro", "AR-S": "Santa Fe", "AR-T": "Tucumán",
+      "AR-U": "Chubut", "AR-V": "Tierra del Fuego", "AR-W": "Corrientes",
+      "AR-X": "Córdoba", "AR-Y": "Jujuy", "AR-Z": "Santa Cruz",
+      // Brasil
+      "BR-AC": "Acre", "BR-AL": "Alagoas", "BR-AM": "Amazonas", "BR-AP": "Amapá",
+      "BR-BA": "Bahía", "BR-CE": "Ceará", "BR-DF": "Distrito Federal", "BR-ES": "Espírito Santo",
+      "BR-GO": "Goiás", "BR-MA": "Maranhão", "BR-MG": "Minas Gerais", "BR-MS": "Mato Grosso del Sur",
+      "BR-MT": "Mato Grosso", "BR-PA": "Pará", "BR-PB": "Paraíba", "BR-PE": "Pernambuco",
+      "BR-PI": "Piauí", "BR-PR": "Paraná", "BR-RJ": "Río de Janeiro", "BR-RN": "Río Grande del Norte",
+      "BR-RO": "Rondonia", "BR-RR": "Roraima", "BR-RS": "Río Grande del Sur", "BR-SC": "Santa Catarina",
+      "BR-SE": "Sergipe", "BR-SP": "São Paulo", "BR-TO": "Tocantins",
+      // Chile
+      "CL-AI": "Aysén", "CL-AN": "Antofagasta", "CL-AP": "Arica y Parinacota", "CL-AR": "La Araucanía",
+      "CL-AT": "Atacama", "CL-BI": "Biobío", "CL-CO": "Coquimbo", "CL-LI": "O'Higgins",
+      "CL-LL": "Los Lagos", "CL-LR": "Los Ríos", "CL-MA": "Magallanes", "CL-ML": "Maule",
+      "CL-NB": "Ñuble", "CL-RM": "Región Metropolitana de Santiago", "CL-TA": "Tarapacá", "CL-VS": "Valparaíso",
+      // Uruguay
+      "UY-AR": "Artigas", "UY-CA": "Canelones", "UY-CL": "Cerro Largo", "UY-CO": "Colonia",
+      "UY-DU": "Durazno", "UY-FD": "Florida", "UY-FS": "Flores", "UY-LA": "Lavalleja",
+      "UY-MA": "Maldonado", "UY-MO": "Montevideo", "UY-PA": "Paysandú", "UY-RN": "Río Negro",
+      "UY-RO": "Rocha", "UY-RV": "Rivera", "UY-SA": "Salto", "UY-SJ": "San José",
+      "UY-SO": "Soriano", "UY-TA": "Tacuarembó", "UY-TT": "Treinta y Tres",
+      // Paraguay
+      "PY-ASU": "Asunción", "PY-1": "Concepción", "PY-2": "San Pedro", "PY-3": "Cordillera",
+      "PY-4": "Guairá", "PY-5": "Caaguazú", "PY-6": "Caazapá", "PY-7": "Itapúa",
+      "PY-8": "Misiones", "PY-9": "Paraguarí", "PY-10": "Alto Paraná", "PY-11": "Central",
+      "PY-12": "Ñeembucú", "PY-13": "Amambay", "PY-14": "Canindeyú", "PY-15": "Presidente Hayes",
+      "PY-16": "Alto Paraguay", "PY-19": "Boquerón",
+      // Bolivia
+      "BO-B": "Beni", "BO-C": "Cochabamba", "BO-H": "Chuquisaca", "BO-L": "La Paz",
+      "BO-N": "Pando", "BO-O": "Oruro", "BO-P": "Potosí", "BO-S": "Santa Cruz", "BO-T": "Tarija",
+      // Perú
+      "PE-AMA": "Amazonas", "PE-ANC": "Áncash", "PE-APU": "Apurímac", "PE-ARE": "Arequipa",
+      "PE-AYA": "Ayacucho", "PE-CAJ": "Cajamarca", "PE-CAL": "Callao", "PE-CUS": "Cusco",
+      "PE-HUV": "Huancavelica", "PE-HUC": "Huánuco", "PE-ICA": "Ica", "PE-JUN": "Junín",
+      "PE-LAL": "La Libertad", "PE-LAM": "Lambayeque", "PE-LIM": "Lima", "PE-LMA": "Lima Metropolitana",
+      "PE-LOR": "Loreto", "PE-MDD": "Madre de Dios", "PE-MOQ": "Moquegua", "PE-PAS": "Pasco",
+      "PE-PIU": "Piura", "PE-PUN": "Puno", "PE-SAM": "San Martín", "PE-TAC": "Tacna",
+      "PE-TUM": "Tumbes", "PE-UCA": "Ucayali",
+      // España
+      "ES-AN": "Andalucía", "ES-AR": "Aragón", "ES-AS": "Asturias", "ES-CB": "Cantabria",
+      "ES-CE": "Ceuta", "ES-CL": "Castilla y León", "ES-CM": "Castilla-La Mancha", "ES-CN": "Canarias",
+      "ES-CT": "Cataluña", "ES-EX": "Extremadura", "ES-GA": "Galicia", "ES-IB": "Islas Baleares",
+      "ES-MC": "Región de Murcia", "ES-MD": "Comunidad de Madrid", "ES-ML": "Melilla",
+      "ES-NC": "Navarra", "ES-PV": "País Vasco", "ES-RI": "La Rioja", "ES-VC": "Comunidad Valenciana",
+      // Estados Unidos (principales)
+      "US-AK": "Alaska", "US-AL": "Alabama", "US-AR": "Arkansas", "US-AZ": "Arizona",
+      "US-CA": "California", "US-CO": "Colorado", "US-CT": "Connecticut", "US-DC": "Distrito de Columbia",
+      "US-DE": "Delaware", "US-FL": "Florida", "US-GA": "Georgia", "US-HI": "Hawái",
+      "US-IA": "Iowa", "US-ID": "Idaho", "US-IL": "Illinois", "US-IN": "Indiana",
+      "US-KS": "Kansas", "US-KY": "Kentucky", "US-LA": "Luisiana", "US-MA": "Massachusetts",
+      "US-MD": "Maryland", "US-ME": "Maine", "US-MI": "Míchigan", "US-MN": "Minnesota",
+      "US-MO": "Misuri", "US-MS": "Misisipi", "US-MT": "Montana", "US-NC": "Carolina del Norte",
+      "US-ND": "Dakota del Norte", "US-NE": "Nebraska", "US-NH": "Nuevo Hampshire", "US-NJ": "Nueva Jersey",
+      "US-NM": "Nuevo México", "US-NV": "Nevada", "US-NY": "Nueva York", "US-OH": "Ohio",
+      "US-OK": "Oklahoma", "US-OR": "Oregón", "US-PA": "Pensilvania", "US-RI": "Rhode Island",
+      "US-SC": "Carolina del Sur", "US-SD": "Dakota del Sur", "US-TN": "Tennessee", "US-TX": "Texas",
+      "US-UT": "Utah", "US-VA": "Virginia", "US-VT": "Vermont", "US-WA": "Washington",
+      "US-WI": "Wisconsin", "US-WV": "Virginia Occidental", "US-WY": "Wyoming"
     };
 
     function getStateName(stateCode) {
       if (!stateCode) return "";
-      const upper = stateCode.toUpperCase();
+      const upper = stateCode.toUpperCase().trim();
       if (STATE_NAMES[upper]) return STATE_NAMES[upper];
       return stateCode.includes("-") ? stateCode.split("-").slice(1).join("-") : stateCode;
+    }
+
+    // Traducción/limpieza de nombres de departamentos/partidos/condados al español
+    const COUNTY_TRANSLATIONS = {
+      "Capital": "Capital",
+      "Autonomous City of Buenos Aires": "Ciudad Autónoma de Buenos Aires",
+      "Buenos Aires": "Buenos Aires",
+      "North": "Norte",
+      "South": "Sur",
+      "East": "Este",
+      "West": "Oeste",
+      "Central": "Central"
+    };
+
+    function getCountyName(countyRaw) {
+      if (!countyRaw) return "";
+      let clean = countyRaw.trim();
+      // Si eBird incluyera un prefijo tipo "AR-X-Punilla", quedarnos con el nombre final
+      if (/^[A-Z]{2}-[A-Z0-9]+-/.test(clean)) {
+        clean = clean.split("-").slice(2).join("-");
+      }
+      if (COUNTY_TRANSLATIONS[clean]) return COUNTY_TRANSLATIONS[clean];
+      return clean
+        .replace(/^Department of\s+/i, "Departamento ")
+        .replace(/\s+Department$/i, "")
+        .replace(/\s+County$/i, "")
+        .replace(/\s+District$/i, "");
     }
 
     function detectDelimiter(firstLine) {
@@ -708,7 +770,7 @@
         const data = parseCSV(reader.result);
         const checklists = new Set();
         const checklistsByScope = {};
-        const geoMap = {}; // { country: { state: Set(counties) } }
+        const geoMap = {};
         const speciesMap = new Map();
 
         const addChecklistScope = (scope, id) => {
@@ -819,7 +881,7 @@
         for (const [c, statesObj] of Object.entries(geoMap)) {
           geoHierarchy[c] = {};
           for (const [st, countiesSet] of Object.entries(statesObj)) {
-            geoHierarchy[c][st] = [...countiesSet].sort((a, b) => a.localeCompare(b, "es"));
+            geoHierarchy[c][st] = [...countiesSet];
           }
         }
 
@@ -885,20 +947,24 @@
       const select = document.getElementById("filterCounty");
       const current = select.value;
 
-      const counties = (country !== "all" && state !== "all" && appState.geoHierarchy?.[country]?.[state]) || [];
+      const rawCounties = (country !== "all" && state !== "all" && appState.geoHierarchy?.[country]?.[state]) || [];
 
-      if (counties.length === 0) {
+      if (rawCounties.length === 0) {
         select.innerHTML = `<option value="all">Todos los deptos.</option>`;
         select.value = "all";
         select.disabled = true;
         return;
       }
 
-      select.disabled = false;
-      select.innerHTML = `<option value="all">Todos los deptos. (${counties.length})</option>` +
-        counties.map(ct => `<option value="${ct}">${ct}</option>`).join("");
+      const sortedCounties = [...rawCounties].sort((a, b) =>
+        getCountyName(a).localeCompare(getCountyName(b), "es")
+      );
 
-      select.value = counties.includes(current) ? current : "all";
+      select.disabled = false;
+      select.innerHTML = `<option value="all">Todos los deptos. (${sortedCounties.length})</option>` +
+        sortedCounties.map(ct => `<option value="${ct}">${getCountyName(ct)}</option>`).join("");
+
+      select.value = rawCounties.includes(current) ? current : "all";
     }
 
     function togglePhoto(sci) {
@@ -1065,7 +1131,7 @@
         if (country === "all") return (s.countries || []).map(getCountryName).join(", ");
         if (state === "all") return getCountryName(country);
         if (county === "all") return `${getCountryName(country)} - ${getStateName(state)}`;
-        return `${getCountryName(country)} - ${getStateName(state)} - ${county}`;
+        return `${getCountryName(country)} - ${getStateName(state)} - ${getCountyName(county)}`;
       };
 
       const lines = [
@@ -1103,7 +1169,6 @@
       render();
     });
 
-    // Botón flotante volver arriba
     const backToTopBtn = document.getElementById("backToTopBtn");
     window.addEventListener("scroll", () => {
       if (window.scrollY > 350) {
