@@ -3,10 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mi Tablero eBird v2.8</title>
-  <link rel="preconnect" href="https://googleapis.com">
-  <link rel="preconnect" href="https://gstatic.com" crossorigin>
-  <link href="https://googleapis.com" rel="stylesheet">
+  <title>Mi Tablero eBird v3.0</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -45,7 +42,7 @@
 
     * { box-sizing: border-box; }
     body {
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       background-image: var(--bg-gradient);
       background-attachment: fixed;
@@ -56,7 +53,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .container { max-width: 1080px; margin: 0 auto; }
+    .container { max-width: 1120px; margin: 0 auto; }
 
     /* Header */
     header {
@@ -220,8 +217,7 @@
     }
     .search-box {
       position: relative;
-      flex: 1;
-      min-width: 220px;
+      flex: 1 1 220px;
     }
     .search-box input {
       width: 100%;
@@ -284,8 +280,13 @@
       color: var(--text);
       cursor: pointer;
       outline: none;
+      max-width: 220px;
     }
     select:focus { border-color: var(--accent); }
+    select:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
 
     /* Table */
     .table-wrap {
@@ -438,7 +439,7 @@
       <div class="brand">
         <div class="brand-icon">🦜</div>
         <div>
-          <h1>Mi Tablero eBird v2.8</h1>
+          <h1>Mi Tablero eBird v3.0</h1>
           <div class="subtitle">Bitácora de especies y archivo fotográfico</div>
         </div>
       </div>
@@ -481,7 +482,7 @@
     <section class="controls">
       <div class="search-box">
         <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" placeholder="Buscar especie por nombre común o científico..." />
+        <input type="text" id="searchInput" placeholder="Buscar especie..." />
       </div>
 
       <div class="segmented" id="photoTabs">
@@ -490,8 +491,16 @@
         <button type="button" class="seg-btn" data-val="without">🎯 Sin foto</button>
       </div>
 
-      <select id="filterCountry">
+      <select id="filterCountry" title="Filtrar por país">
         <option value="all">Todos los países</option>
+      </select>
+
+      <select id="filterState" title="Filtrar por provincia o estado" disabled>
+        <option value="all">Todas las provincias</option>
+      </select>
+
+      <select id="filterCounty" title="Filtrar por departamento o partido" disabled>
+        <option value="all">Todos los deptos.</option>
       </select>
     </section>
 
@@ -516,16 +525,18 @@
   <button type="button" class="back-to-top" id="backToTopBtn" title="Volver arriba" aria-label="Volver arriba">↑</button>
 
   <script>
-    const STORAGE_KEY_DATA = "ebird_dashboard_data_v5";
-    const STORAGE_KEY_PHOTOS = "ebird_dashboard_photos_v5";
+    const STORAGE_KEY_DATA = "ebird_dashboard_data_v6";
+    const STORAGE_KEY_PHOTOS = "ebird_dashboard_photos_v6";
 
     let appState = {
       checklistsCount: 0,
-      countryChecklists: {},
+      scopedChecklists: {}, // { "AR": 120, "AR-X": 95, "AR-X|Capital": 40 }
+      geoHierarchy: {},     // { "AR": { "AR-X": ["Capital", "Punilla"] } }
       species: [],
       updatedAt: null
     };
 
+    // Claves en formato: "ALL::Sci", "AR::Sci", "AR-X::Sci", "AR-X|Capital::Sci"
     let photoSet = new Set();
     let currentPhotoFilter = "all";
 
@@ -537,6 +548,41 @@
       } catch {
         return code;
       }
+    }
+
+    // Nombres legibles para provincias argentinas (ISO 3166-2:AR)
+    const STATE_NAMES = {
+      "AR-A": "Salta",
+      "AR-B": "Buenos Aires",
+      "AR-C": "Ciudad Autónoma de Buenos Aires",
+      "AR-D": "San Luis",
+      "AR-E": "Entre Ríos",
+      "AR-F": "La Rioja",
+      "AR-G": "Santiago del Estero",
+      "AR-H": "Chaco",
+      "AR-J": "San Juan",
+      "AR-K": "Catamarca",
+      "AR-L": "La Pampa",
+      "AR-M": "Mendoza",
+      "AR-N": "Misiones",
+      "AR-P": "Formosa",
+      "AR-Q": "Neuquén",
+      "AR-R": "Río Negro",
+      "AR-S": "Santa Fe",
+      "AR-T": "Tucumán",
+      "AR-U": "Chubut",
+      "AR-V": "Tierra del Fuego",
+      "AR-W": "Corrientes",
+      "AR-X": "Córdoba",
+      "AR-Y": "Jujuy",
+      "AR-Z": "Santa Cruz"
+    };
+
+    function getStateName(stateCode) {
+      if (!stateCode) return "";
+      const upper = stateCode.toUpperCase();
+      if (STATE_NAMES[upper]) return STATE_NAMES[upper];
+      return stateCode.includes("-") ? stateCode.split("-").slice(1).join("-") : stateCode;
     }
 
     function detectDelimiter(firstLine) {
@@ -604,6 +650,17 @@
       });
     }
 
+    function getActiveGeoScope() {
+      const country = document.getElementById("filterCountry").value;
+      const state = document.getElementById("filterState").value;
+      const county = document.getElementById("filterCounty").value;
+
+      if (country === "all") return "ALL";
+      if (state === "all") return country;
+      if (county === "all") return state;
+      return `${state}|${county}`;
+    }
+
     function loadFromStorage() {
       try {
         const savedData = localStorage.getItem(STORAGE_KEY_DATA);
@@ -614,6 +671,8 @@
         console.error("Error leyendo localStorage:", e);
       }
       populateCountryFilter();
+      populateStateFilter();
+      populateCountyFilter();
       render();
     }
 
@@ -622,22 +681,22 @@
       localStorage.setItem(STORAGE_KEY_PHOTOS, JSON.stringify([...photoSet]));
     }
 
-    function hasPhotoInScope(sci, countryFilter) {
-      if (countryFilter === "all") {
+    function hasPhotoInScope(sci, scopeKey) {
+      if (scopeKey === "ALL") {
         if (photoSet.has(`ALL::${sci}`)) return true;
         for (const key of photoSet) {
           if (key.endsWith(`::${sci}`)) return true;
         }
         return false;
       }
-      return photoSet.has(`${countryFilter}::${sci}`);
+      return photoSet.has(`${scopeKey}::${sci}`);
     }
 
-    function getMlIdsInScope(speciesObj, countryFilter) {
-      if (countryFilter === "all") {
+    function getMlIdsInScope(speciesObj, scopeKey) {
+      if (scopeKey === "ALL") {
         return speciesObj.mlIds || [];
       }
-      return (speciesObj.countryMlIds && speciesObj.countryMlIds[countryFilter]) || [];
+      return (speciesObj.scopedMlIds && speciesObj.scopedMlIds[scopeKey]) || [];
     }
 
     document.getElementById("csvInput").addEventListener("change", (e) => {
@@ -648,20 +707,35 @@
       reader.onload = () => {
         const data = parseCSV(reader.result);
         const checklists = new Set();
-        const checklistsByCountry = {};
+        const checklistsByScope = {};
+        const geoMap = {}; // { country: { state: Set(counties) } }
         const speciesMap = new Map();
+
+        const addChecklistScope = (scope, id) => {
+          if (!scope || !id) return;
+          if (!checklistsByScope[scope]) checklistsByScope[scope] = new Set();
+          checklistsByScope[scope].add(id);
+        };
 
         for (const row of data) {
           const subId = row["Submission ID"] || row["ID de envío"] || "";
-          const stateProv = row["State/Province"] || row["Estado/Provincia"] || "";
+          const stateProv = (row["State/Province"] || row["Estado/Provincia"] || "").trim();
+          const county = (row["County"] || row["Condado"] || row["Departamento"] || "").trim();
           const country = stateProv ? stateProv.split("-")[0].trim() : "";
+
+          if (country) {
+            if (!geoMap[country]) geoMap[country] = {};
+            if (stateProv) {
+              if (!geoMap[country][stateProv]) geoMap[country][stateProv] = new Set();
+              if (county) geoMap[country][stateProv].add(county);
+            }
+          }
 
           if (subId) {
             checklists.add(subId);
-            if (country) {
-              if (!checklistsByCountry[country]) checklistsByCountry[country] = new Set();
-              checklistsByCountry[country].add(subId);
-            }
+            if (country) addChecklistScope(country, subId);
+            if (stateProv) addChecklistScope(stateProv, subId);
+            if (stateProv && county) addChecklistScope(`${stateProv}|${county}`, subId);
           }
 
           const cat = (row["Category"] || row["Categoría"] || "species").toLowerCase();
@@ -679,40 +753,54 @@
             .map(id => id.replace(/^ML/i, "").trim())
             .filter(id => /^\d+$/.test(id));
 
+          const rowScopes = [];
+          if (country) rowScopes.push(country);
+          if (stateProv) rowScopes.push(stateProv);
+          if (stateProv && county) rowScopes.push(`${stateProv}|${county}`);
+
           if (mlTokens.length > 0) {
             photoSet.add(`ALL::${sci}`);
-            if (country) {
-              photoSet.add(`${country}::${sci}`);
+            for (const sc of rowScopes) {
+              photoSet.add(`${sc}::${sci}`);
             }
           }
 
           if (!speciesMap.has(sci)) {
+            const scopedCounts = {};
+            const scopedMlIds = {};
+            for (const sc of rowScopes) {
+              scopedCounts[sc] = 1;
+              if (mlTokens.length) scopedMlIds[sc] = [...new Set(mlTokens)];
+            }
+
             speciesMap.set(sci, {
               sci,
               common,
               count: 1,
-              countryCounts: country ? { [country]: 1 } : {},
               countries: country ? [country] : [],
+              scopes: [...rowScopes],
+              scopedCounts,
               mlIds: [...new Set(mlTokens)],
-              countryMlIds: country && mlTokens.length ? { [country]: [...new Set(mlTokens)] } : {}
+              scopedMlIds
             });
           } else {
             const entry = speciesMap.get(sci);
             entry.count += 1;
-            if (country) {
-              if (!entry.countryCounts) entry.countryCounts = {};
-              entry.countryCounts[country] = (entry.countryCounts[country] || 0) + 1;
-              if (!entry.countries.includes(country)) {
-                entry.countries.push(country);
+            if (country && !entry.countries.includes(country)) {
+              entry.countries.push(country);
+            }
+            for (const sc of rowScopes) {
+              if (!entry.scopes.includes(sc)) entry.scopes.push(sc);
+              entry.scopedCounts[sc] = (entry.scopedCounts[sc] || 0) + 1;
+              if (mlTokens.length) {
+                if (!entry.scopedMlIds[sc]) entry.scopedMlIds[sc] = [];
+                for (const id of mlTokens) {
+                  if (!entry.scopedMlIds[sc].includes(id)) entry.scopedMlIds[sc].push(id);
+                }
               }
             }
             for (const id of mlTokens) {
               if (!entry.mlIds.includes(id)) entry.mlIds.push(id);
-              if (country) {
-                if (!entry.countryMlIds) entry.countryMlIds = {};
-                if (!entry.countryMlIds[country]) entry.countryMlIds[country] = [];
-                if (!entry.countryMlIds[country].includes(id)) entry.countryMlIds[country].push(id);
-              }
             }
           }
         }
@@ -722,20 +810,31 @@
           return;
         }
 
-        const countryChecklistsCount = {};
-        for (const [c, set] of Object.entries(checklistsByCountry)) {
-          countryChecklistsCount[c] = set.size;
+        const scopedChecklistsCount = {};
+        for (const [sc, set] of Object.entries(checklistsByScope)) {
+          scopedChecklistsCount[sc] = set.size;
+        }
+
+        const geoHierarchy = {};
+        for (const [c, statesObj] of Object.entries(geoMap)) {
+          geoHierarchy[c] = {};
+          for (const [st, countiesSet] of Object.entries(statesObj)) {
+            geoHierarchy[c][st] = [...countiesSet].sort((a, b) => a.localeCompare(b, "es"));
+          }
         }
 
         appState = {
           checklistsCount: checklists.size,
-          countryChecklists: countryChecklistsCount,
+          scopedChecklists: scopedChecklistsCount,
+          geoHierarchy,
           species: [...speciesMap.values()].sort((a, b) => a.common.localeCompare(b.common, "es")),
           updatedAt: new Date().toLocaleString("es-AR")
         };
 
         saveToStorage();
         populateCountryFilter();
+        populateStateFilter();
+        populateCountyFilter();
         render();
         e.target.value = "";
       };
@@ -745,24 +844,68 @@
     function populateCountryFilter() {
       const select = document.getElementById("filterCountry");
       const current = select.value;
-      const countries = new Set();
-      appState.species.forEach(s => s.countries.forEach(c => countries.add(c)));
+      const countries = Object.keys(appState.geoHierarchy || {});
 
-      const sortedCountries = [...countries].sort((a, b) =>
+      const sortedCountries = countries.sort((a, b) =>
         getCountryName(a).localeCompare(getCountryName(b), "es")
       );
 
       select.innerHTML = `<option value="all">Todos los países (${sortedCountries.length})</option>` +
         sortedCountries.map(c => `<option value="${c}">${getCountryName(c)}</option>`).join("");
 
-      if (countries.has(current)) select.value = current;
+      select.value = countries.includes(current) ? current : "all";
+    }
+
+    function populateStateFilter() {
+      const country = document.getElementById("filterCountry").value;
+      const select = document.getElementById("filterState");
+      const current = select.value;
+
+      if (country === "all" || !appState.geoHierarchy || !appState.geoHierarchy[country]) {
+        select.innerHTML = `<option value="all">Todas las provincias</option>`;
+        select.value = "all";
+        select.disabled = true;
+        return;
+      }
+
+      const states = Object.keys(appState.geoHierarchy[country]).sort((a, b) =>
+        getStateName(a).localeCompare(getStateName(b), "es")
+      );
+
+      select.disabled = states.length === 0;
+      select.innerHTML = `<option value="all">Todas las provincias (${states.length})</option>` +
+        states.map(st => `<option value="${st}">${getStateName(st)}</option>`).join("");
+
+      select.value = states.includes(current) ? current : "all";
+    }
+
+    function populateCountyFilter() {
+      const country = document.getElementById("filterCountry").value;
+      const state = document.getElementById("filterState").value;
+      const select = document.getElementById("filterCounty");
+      const current = select.value;
+
+      const counties = (country !== "all" && state !== "all" && appState.geoHierarchy?.[country]?.[state]) || [];
+
+      if (counties.length === 0) {
+        select.innerHTML = `<option value="all">Todos los deptos.</option>`;
+        select.value = "all";
+        select.disabled = true;
+        return;
+      }
+
+      select.disabled = false;
+      select.innerHTML = `<option value="all">Todos los deptos. (${counties.length})</option>` +
+        counties.map(ct => `<option value="${ct}">${ct}</option>`).join("");
+
+      select.value = counties.includes(current) ? current : "all";
     }
 
     function togglePhoto(sci) {
-      const countryFilter = document.getElementById("filterCountry").value;
+      const scopeKey = getActiveGeoScope();
 
-      if (countryFilter === "all") {
-        const currentlyHas = hasPhotoInScope(sci, "all");
+      if (scopeKey === "ALL") {
+        const currentlyHas = hasPhotoInScope(sci, "ALL");
         if (currentlyHas) {
           for (const key of [...photoSet]) {
             if (key.endsWith(`::${sci}`)) photoSet.delete(key);
@@ -771,7 +914,7 @@
           photoSet.add(`ALL::${sci}`);
         }
       } else {
-        const key = `${countryFilter}::${sci}`;
+        const key = `${scopeKey}::${sci}`;
         if (photoSet.has(key)) {
           photoSet.delete(key);
         } else {
@@ -786,19 +929,19 @@
 
     function render() {
       const query = document.getElementById("searchInput").value.toLowerCase().trim();
-      const countryFilter = document.getElementById("filterCountry").value;
+      const scopeKey = getActiveGeoScope();
 
-      const speciesByCountry = (countryFilter === "all"
+      const speciesInScope = (scopeKey === "ALL"
         ? appState.species
-        : appState.species.filter(s => s.countries.includes(countryFilter))
+        : appState.species.filter(s => (s.scopes || []).includes(scopeKey))
       ).map((s, idx) => ({ ...s, rank: idx + 1 }));
 
-      const checklistsToShow = countryFilter === "all"
+      const checklistsToShow = scopeKey === "ALL"
         ? appState.checklistsCount
-        : ((appState.countryChecklists && appState.countryChecklists[countryFilter]) || 0);
+        : ((appState.scopedChecklists && appState.scopedChecklists[scopeKey]) || 0);
 
-      const totalSpecies = speciesByCountry.length;
-      const withPhotoTotal = speciesByCountry.filter(s => hasPhotoInScope(s.sci, countryFilter)).length;
+      const totalSpecies = speciesInScope.length;
+      const withPhotoTotal = speciesInScope.filter(s => hasPhotoInScope(s.sci, scopeKey)).length;
       const withoutPhotoTotal = totalSpecies - withPhotoTotal;
       const pct = totalSpecies ? ((withPhotoTotal / totalSpecies) * 100).toFixed(1) : 0;
 
@@ -819,9 +962,9 @@
         return;
       }
 
-      const filtered = speciesByCountry.filter(s => {
+      const filtered = speciesInScope.filter(s => {
         const matchesText = s.common.toLowerCase().includes(query) || s.sci.toLowerCase().includes(query);
-        const hasPhoto = hasPhotoInScope(s.sci, countryFilter);
+        const hasPhoto = hasPhotoInScope(s.sci, scopeKey);
         const matchesPhoto = currentPhotoFilter === "all"
           || (currentPhotoFilter === "with" && hasPhoto)
           || (currentPhotoFilter === "without" && !hasPhoto);
@@ -834,16 +977,16 @@
       }
 
       tbody.innerHTML = filtered.map(s => {
-        const hasPhoto = hasPhotoInScope(s.sci, countryFilter);
-        const mlIds = getMlIdsInScope(s, countryFilter);
+        const hasPhoto = hasPhotoInScope(s.sci, scopeKey);
+        const mlIds = getMlIdsInScope(s, scopeKey);
         const mlBaseUrl = "https://macaulaylibrary.org" + "/asset/";
         const mlHtml = mlIds.length
           ? `<div class="ml-links">${mlIds.slice(0, 4).map(id => `<a href="${mlBaseUrl}${id}" target="_blank" rel="noopener">ML #${id}</a>`).join("")}${mlIds.length > 4 ? `<span>+${mlIds.length - 4}</span>` : ""}</div>`
           : "";
 
-        const obsCount = countryFilter === "all"
+        const obsCount = scopeKey === "ALL"
           ? s.count
-          : ((s.countryCounts && s.countryCounts[countryFilter]) || s.count);
+          : ((s.scopedCounts && s.scopedCounts[scopeKey]) || s.count);
 
         return `
           <tr>
@@ -863,7 +1006,22 @@
     }
 
     document.getElementById("searchInput").addEventListener("input", render);
-    document.getElementById("filterCountry").addEventListener("change", render);
+
+    document.getElementById("filterCountry").addEventListener("change", () => {
+      document.getElementById("filterState").value = "all";
+      document.getElementById("filterCounty").value = "all";
+      populateStateFilter();
+      populateCountyFilter();
+      render();
+    });
+
+    document.getElementById("filterState").addEventListener("change", () => {
+      document.getElementById("filterCounty").value = "all";
+      populateCountyFilter();
+      render();
+    });
+
+    document.getElementById("filterCounty").addEventListener("change", render);
 
     document.querySelectorAll("#photoTabs .seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -875,13 +1033,13 @@
     });
 
     document.getElementById("exportPhotosBtn").addEventListener("click", () => {
-      const countryFilter = document.getElementById("filterCountry").value;
-      const baseList = (countryFilter === "all"
+      const scopeKey = getActiveGeoScope();
+      const baseList = (scopeKey === "ALL"
         ? appState.species
-        : appState.species.filter(s => s.countries.includes(countryFilter))
+        : appState.species.filter(s => (s.scopes || []).includes(scopeKey))
       ).map((s, idx) => ({ ...s, rank: idx + 1 }));
 
-      const speciesWithPhotos = baseList.filter(s => hasPhotoInScope(s.sci, countryFilter));
+      const speciesWithPhotos = baseList.filter(s => hasPhotoInScope(s.sci, scopeKey));
 
       if (speciesWithPhotos.length === 0) {
         alert("Todavía no hay especies marcadas con foto para descargar en esta selección.");
@@ -895,9 +1053,20 @@
         "Nombre Común",
         "Nombre Científico",
         "Observaciones",
-        "Países",
+        "Región",
         "Códigos Macaulay Library"
       ];
+
+      const country = document.getElementById("filterCountry").value;
+      const state = document.getElementById("filterState").value;
+      const county = document.getElementById("filterCounty").value;
+
+      const getRegionLabel = (s) => {
+        if (country === "all") return (s.countries || []).map(getCountryName).join(", ");
+        if (state === "all") return getCountryName(country);
+        if (county === "all") return `${getCountryName(country)} - ${getStateName(state)}`;
+        return `${getCountryName(country)} - ${getStateName(state)} - ${county}`;
+      };
 
       const lines = [
         headers.map(escapeCell).join(";"),
@@ -905,9 +1074,9 @@
           s.rank,
           s.common,
           s.sci,
-          countryFilter === "all" ? s.count : ((s.countryCounts && s.countryCounts[countryFilter]) || s.count),
-          countryFilter === "all" ? (s.countries || []).map(getCountryName).join(", ") : getCountryName(countryFilter),
-          getMlIdsInScope(s, countryFilter).join(", ")
+          scopeKey === "ALL" ? s.count : ((s.scopedCounts && s.scopedCounts[scopeKey]) || s.count),
+          getRegionLabel(s),
+          getMlIdsInScope(s, scopeKey).join(", ")
         ].map(escapeCell).join(";"))
       ];
 
@@ -916,7 +1085,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const suffix = countryFilter === "all" ? "" : `-${countryFilter.toLowerCase()}`;
+      const suffix = scopeKey === "ALL" ? "" : `-${scopeKey.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
       a.download = `ebird-especies-con-foto${suffix}.csv`;
       a.click();
       URL.revokeObjectURL(url);
@@ -926,9 +1095,11 @@
       if (!confirm("¿Seguro que querés borrar los datos guardados en este navegador?")) return;
       localStorage.removeItem(STORAGE_KEY_DATA);
       localStorage.removeItem(STORAGE_KEY_PHOTOS);
-      appState = { checklistsCount: 0, countryChecklists: {}, species: [], updatedAt: null };
+      appState = { checklistsCount: 0, scopedChecklists: {}, geoHierarchy: {}, species: [], updatedAt: null };
       photoSet.clear();
       populateCountryFilter();
+      populateStateFilter();
+      populateCountyFilter();
       render();
     });
 
