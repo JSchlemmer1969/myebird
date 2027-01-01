@@ -3,101 +3,296 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mi Tablero eBird v2.7</title>
+  <title>Mi Tablero eBird v2.8</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
   <style>
     :root {
-      --bg: #f4f6f8;
+      --bg: #f1f5f9;
+      --bg-gradient: radial-gradient(circle at top right, #ecfdf5 0%, #f1f5f9 45%);
       --card: #ffffff;
-      --text: #1e293b;
+      --text: #0f172a;
+      --text-secondary: #475569;
       --muted: #64748b;
-      --accent: #16a34a;
-      --accent-hover: #15803d;
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-soft: #d1fae5;
+      --accent-text: #065f46;
       --border: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
     }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --bg-gradient: radial-gradient(circle at top right, #064e3b 0%, #0b1120 40%);
+        --card: #111827;
+        --text: #f8fafc;
+        --text-secondary: #cbd5e1;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --accent-hover: #059669;
+        --accent-soft: rgba(16, 185, 129, 0.16);
+        --accent-text: #6ee7b7;
+        --border: #1e293b;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
+      }
+    }
+
     * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       background: var(--bg);
+      background-image: var(--bg-gradient);
+      background-attachment: fixed;
       color: var(--text);
       margin: 0;
-      padding: 20px;
+      padding: 28px 20px 60px;
       line-height: 1.5;
+      font-variant-numeric: tabular-nums;
     }
-    .container { max-width: 1020px; margin: 0 auto; }
+
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
+      gap: 16px;
+      margin-bottom: 10px;
     }
-    h1 { margin: 0; font-size: 1.6rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.4rem;
+      box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
     button, .file-label {
+      font-family: inherit;
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 0.9rem;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      transition: all 0.18s ease;
+      box-shadow: var(--shadow-sm);
     }
-    button:hover, .file-label:hover { background: var(--accent-hover); }
-    button.secondary, .file-label.secondary {
-      background: #fff;
+    button:hover, .file-label:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+    button:active, .file-label:active { transform: translateY(0); }
+
+    button.secondary {
+      background: var(--card);
       color: var(--text);
       border: 1px solid var(--border);
     }
-    button.secondary:hover, .file-label.secondary:hover { background: #f8fafc; }
-    button.danger {
-      background: #fee2e2;
-      color: #b91c1c;
+    button.secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--card);
     }
-    button.danger:hover { background: #fecaca; }
+    button.danger {
+      background: transparent;
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      box-shadow: none;
+    }
+    button.danger:hover {
+      background: rgba(239, 68, 68, 0.1);
+      color: #dc2626;
+    }
     input[type="file"] { display: none; }
 
+    .meta-info {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 22px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    /* Stats Grid */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 14px;
-      margin-bottom: 20px;
+      margin-bottom: 22px;
     }
     .stat-card {
       background: var(--card);
-      padding: 16px;
-      border-radius: 12px;
+      padding: 18px;
+      border-radius: var(--radius);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      transition: transform 0.18s ease;
     }
-    .stat-label { font-size: 0.85rem; color: var(--muted); }
-    .stat-value { font-size: 1.8rem; font-weight: 700; margin-top: 4px; }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .stat-value {
+      font-size: 1.9rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-top: 6px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #059669, #34d399);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
 
+    /* Controls Bar */
     .controls {
+      position: sticky;
+      top: 12px;
+      z-index: 20;
       background: var(--card);
-      padding: 14px;
-      border-radius: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
-    .controls input, .controls select {
-      padding: 8px 12px;
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+    }
+    .search-box input {
+      width: 100%;
+      font-family: inherit;
+      padding: 9px 14px 9px 36px;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.95rem;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
     }
-    .controls input { flex: 1; min-width: 200px; }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
 
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: none;
+    }
+    .seg-btn:hover {
+      background: transparent;
+      color: var(--text);
+      transform: none;
+    }
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    select {
+      font-family: inherit;
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+    }
+    select:focus { border-color: var(--accent); }
+
+    /* Table */
     .table-wrap {
       background: var(--card);
-      border-radius: 12px;
+      border-radius: var(--radius);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
       overflow-x: auto;
     }
     table {
@@ -105,61 +300,155 @@
       border-collapse: collapse;
       text-align: left;
     }
-    th, td {
-      padding: 12px 14px;
+    th {
+      background: var(--bg);
+      padding: 13px 16px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
       border-bottom: 1px solid var(--border);
     }
-    th { background: #f8fafc; font-size: 0.85rem; color: var(--muted); }
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tbody tr { transition: background-color 0.12s ease; }
+    tbody tr:hover { background-color: rgba(5, 150, 105, 0.04); }
     tr:last-child td { border-bottom: none; }
+
     .row-num {
       color: var(--muted);
-      font-weight: 600;
-      font-size: 0.9rem;
-      width: 52px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      width: 56px;
     }
-    .sci { font-style: italic; color: var(--muted); font-size: 0.9rem; }
-    .ml-links { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
-    .ml-links a { color: #15803d; text-decoration: none; margin-right: 6px; }
-    .ml-links a:hover { text-decoration: underline; }
+    .common-name {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+    .sci {
+      font-style: italic;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .obs-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
 
     .photo-toggle {
       cursor: pointer;
       user-select: none;
-      padding: 4px 10px;
+      padding: 5px 12px;
       border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      font-size: 0.82rem;
+      font-weight: 700;
       border: 1px solid var(--border);
-      background: #f8fafc;
+      background: var(--bg);
+      color: var(--text-secondary);
+      box-shadow: none;
+    }
+    .photo-toggle:hover {
+      border-color: var(--accent);
+      background: var(--bg);
+      transform: none;
     }
     .photo-toggle.has-photo {
-      background: #dcfce7;
-      color: #166534;
-      border-color: #86efac;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: transparent;
     }
+
+    .ml-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .ml-links a {
+      background: var(--bg);
+      color: var(--accent);
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      transition: all 0.15s;
+    }
+    .ml-links a:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
     .empty {
       text-align: center;
-      padding: 40px 20px;
+      padding: 56px 20px;
       color: var(--muted);
+      font-size: 0.95rem;
     }
-    .meta-info {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 10px;
+
+    /* Botón flotante volver arriba */
+    .back-to-top {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.25rem;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px rgba(5, 150, 105, 0.35);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(12px);
+      transition: all 0.25s ease;
+      z-index: 50;
+    }
+    .back-to-top.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .back-to-top:hover {
+      background: var(--accent-hover);
+      transform: translateY(-3px);
     }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>🦜 Mi Tablero eBird v2.7</h1>
+      <div class="brand">
+        <div class="brand-icon">🦜</div>
+        <div>
+          <h1>Mi Tablero eBird v2.8</h1>
+          <div class="subtitle">Bitácora de especies y archivo fotográfico</div>
+        </div>
+      </div>
       <div class="actions">
         <label class="file-label">
-          📂 Subir MyEBirdData.csv
+          📂 Subir CSV
           <input type="file" id="csvInput" accept=".csv" />
         </label>
-        <button class="secondary" id="exportPhotosBtn" title="Descargar planilla Excel (CSV) de especies con foto">📊 Descargar Excel fotos</button>
-        <button class="danger" id="clearBtn">Borrar datos</button>
+        <button class="secondary" id="exportPhotosBtn" title="Descargar planilla Excel (CSV) de especies con foto">📊 Exportar Excel</button>
+        <button class="danger" id="clearBtn">Borrar</button>
       </div>
     </header>
 
@@ -167,34 +456,40 @@
 
     <section class="stats-grid">
       <div class="stat-card">
-        <div class="stat-label">Listas (Checklists)</div>
+        <div class="stat-header"><span>Listas</span><span>📋</span></div>
         <div class="stat-value" id="statChecklists">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Especies Totales</div>
+        <div class="stat-header"><span>Especies Totales</span><span>🦅</span></div>
         <div class="stat-value" id="statSpecies">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Especies con Foto</div>
+        <div class="stat-header"><span>Con Foto</span><span>📷</span></div>
         <div class="stat-value" id="statPhotos">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Especies sin Foto</div>
+        <div class="stat-header"><span>Sin Foto</span><span>🎯</span></div>
         <div class="stat-value" id="statWithoutPhotos">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Cobertura Fotográfica</div>
+        <div class="stat-header"><span>Cobertura</span><span>📈</span></div>
         <div class="stat-value" id="statPct">0%</div>
+        <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
       </div>
     </section>
 
     <section class="controls">
-      <input type="text" id="searchInput" placeholder="Buscar por nombre común o científico..." />
-      <select id="filterPhoto">
-        <option value="all">Todas las especies</option>
-        <option value="with">Solo con foto 📷</option>
-        <option value="without">Sin foto todavía</option>
-      </select>
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Buscar especie por nombre común o científico..." />
+      </div>
+
+      <div class="segmented" id="photoTabs">
+        <button type="button" class="seg-btn active" data-val="all">Todas</button>
+        <button type="button" class="seg-btn" data-val="with">📷 Con foto</button>
+        <button type="button" class="seg-btn" data-val="without">🎯 Sin foto</button>
+      </div>
+
       <select id="filterCountry">
         <option value="all">Todos los países</option>
       </select>
@@ -207,16 +502,18 @@
             <th class="row-num">#</th>
             <th>Nombre Común</th>
             <th>Nombre Científico</th>
-            <th>Observaciones</th>
-            <th>Estado Foto / Macaulay Library</th>
+            <th>Registros</th>
+            <th>Multimedia</th>
           </tr>
         </thead>
         <tbody id="speciesTable">
-          <tr><td colspan="5" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar. Detectará automáticamente tus registros con <code>ML Catalog Numbers</code> por país.</td></tr>
+          <tr><td colspan="5" class="empty">Subí tu archivo <strong>MyEBirdData.csv</strong> para comenzar.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
+
+  <button type="button" class="back-to-top" id="backToTopBtn" title="Volver arriba" aria-label="Volver arriba">↑</button>
 
   <script>
     const STORAGE_KEY_DATA = "ebird_dashboard_data_v5";
@@ -229,8 +526,8 @@
       updatedAt: null
     };
 
-    // Guarda claves en formato "ALL::Scientific Name" y "AR::Scientific Name"
     let photoSet = new Set();
+    let currentPhotoFilter = "all";
 
     const regionNames = new Intl.DisplayNames(["es"], { type: "region" });
     function getCountryName(code) {
@@ -489,7 +786,6 @@
 
     function render() {
       const query = document.getElementById("searchInput").value.toLowerCase().trim();
-      const photoFilter = document.getElementById("filterPhoto").value;
       const countryFilter = document.getElementById("filterCountry").value;
 
       const speciesByCountry = (countryFilter === "all"
@@ -511,9 +807,10 @@
       document.getElementById("statPhotos").textContent = withPhotoTotal.toLocaleString("es-AR");
       document.getElementById("statWithoutPhotos").textContent = withoutPhotoTotal.toLocaleString("es-AR");
       document.getElementById("statPct").textContent = `${pct}%`;
+      document.getElementById("progressBar").style.width = `${pct}%`;
 
-      document.getElementById("lastUpdate").textContent = appState.updatedAt
-        ? `Última actualización del CSV: ${appState.updatedAt} (guardado en este navegador)`
+      document.getElementById("lastUpdate").innerHTML = appState.updatedAt
+        ? `<span class="dot"></span> Actualizado el ${appState.updatedAt}`
         : "Sin datos cargados todavía.";
 
       const tbody = document.getElementById("speciesTable");
@@ -525,12 +822,14 @@
       const filtered = speciesByCountry.filter(s => {
         const matchesText = s.common.toLowerCase().includes(query) || s.sci.toLowerCase().includes(query);
         const hasPhoto = hasPhotoInScope(s.sci, countryFilter);
-        const matchesPhoto = photoFilter === "all" || (photoFilter === "with" && hasPhoto) || (photoFilter === "without" && !hasPhoto);
+        const matchesPhoto = currentPhotoFilter === "all"
+          || (currentPhotoFilter === "with" && hasPhoto)
+          || (currentPhotoFilter === "without" && !hasPhoto);
         return matchesText && matchesPhoto;
       });
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty">No hay especies que coincidan con el filtro actual.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="empty">No hay especies que coincidan con los filtros seleccionados.</td></tr>`;
         return;
       }
 
@@ -539,7 +838,7 @@
         const mlIds = getMlIdsInScope(s, countryFilter);
         const mlBaseUrl = "https://macaulaylibrary.org" + "/asset/";
         const mlHtml = mlIds.length
-          ? `<div class="ml-links">ML: ${mlIds.slice(0, 4).map(id => `<a href="${mlBaseUrl}${id}" target="_blank" rel="noopener">#${id}</a>`).join("")}${mlIds.length > 4 ? ` (+${mlIds.length - 4})` : ""}</div>`
+          ? `<div class="ml-links">${mlIds.slice(0, 4).map(id => `<a href="${mlBaseUrl}${id}" target="_blank" rel="noopener">ML #${id}</a>`).join("")}${mlIds.length > 4 ? `<span>+${mlIds.length - 4}</span>` : ""}</div>`
           : "";
 
         const obsCount = countryFilter === "all"
@@ -549,9 +848,9 @@
         return `
           <tr>
             <td class="row-num">${s.rank}</td>
-            <td><strong>${s.common}</strong></td>
+            <td><div class="common-name">${s.common}</div></td>
             <td class="sci">${s.sci}</td>
-            <td>${obsCount}</td>
+            <td><span class="obs-badge">${obsCount}</span></td>
             <td>
               <button type="button" class="photo-toggle ${hasPhoto ? "has-photo" : ""}" onclick="togglePhoto('${s.sci.replace(/'/g, "\\'")}')">
                 ${hasPhoto ? "📷 Con foto" : "⬜ Sin foto"}
@@ -564,8 +863,16 @@
     }
 
     document.getElementById("searchInput").addEventListener("input", render);
-    document.getElementById("filterPhoto").addEventListener("change", render);
     document.getElementById("filterCountry").addEventListener("change", render);
+
+    document.querySelectorAll("#photoTabs .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#photoTabs .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPhotoFilter = btn.dataset.val;
+        render();
+      });
+    });
 
     document.getElementById("exportPhotosBtn").addEventListener("click", () => {
       const countryFilter = document.getElementById("filterCountry").value;
@@ -623,6 +930,20 @@
       photoSet.clear();
       populateCountryFilter();
       render();
+    });
+
+    // Botón flotante volver arriba
+    const backToTopBtn = document.getElementById("backToTopBtn");
+    window.addEventListener("scroll", () => {
+      if (window.scrollY > 350) {
+        backToTopBtn.classList.add("visible");
+      } else {
+        backToTopBtn.classList.remove("visible");
+      }
+    }, { passive: true });
+
+    backToTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
     loadFromStorage();
