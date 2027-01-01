@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mi Tablero eBird v3.0</title>
+  <title>Mi Tablero eBird v3.1</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -152,6 +152,7 @@
       display: inline-block;
     }
 
+    /* Tarjetas totalizadoras con imagen de fondo */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -159,32 +160,53 @@
       margin-bottom: 22px;
     }
     .stat-card {
-      background: var(--card);
+      position: relative;
+      overflow: hidden;
+      background-color: #0f172a;
+      background-size: cover;
+      background-position: center;
+      color: #ffffff;
       padding: 18px;
       border-radius: var(--radius);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: var(--shadow-md);
-      transition: transform 0.18s ease;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
-    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.84) 100%);
+      z-index: 0;
+    }
+    .stat-card > * {
+      position: relative;
+      z-index: 1;
+    }
+    .stat-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.22);
+    }
     .stat-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.82rem;
       font-weight: 600;
-      color: var(--muted);
+      color: rgba(255, 255, 255, 0.88);
     }
     .stat-value {
       font-size: 1.9rem;
       font-weight: 800;
       letter-spacing: -0.03em;
       margin-top: 6px;
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     }
-    .progress-track {
+    .stat-card .progress-track {
       width: 100%;
       height: 6px;
-      background: var(--border);
+      background: rgba(255, 255, 255, 0.22);
       border-radius: 999px;
       overflow: hidden;
       margin-top: 10px;
@@ -192,11 +214,29 @@
     .progress-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #059669, #34d399);
+      background: linear-gradient(90deg, #10b981, #6ee7b7);
       border-radius: 999px;
       transition: width 0.4s ease;
     }
 
+    /* Imágenes de fondo de cada recuadro (carpeta img/ en tu repositorio) */
+    .card-lists {
+      background-image: url("img/listas.jpg"), linear-gradient(135deg, #064e3b, #0f172a);
+    }
+    .card-species {
+      background-image: url("img/especies.jpg"), linear-gradient(135deg, #1e3a8a, #0f172a);
+    }
+    .card-photos {
+      background-image: url("img/con-foto.jpg"), linear-gradient(135deg, #065f46, #111827);
+    }
+    .card-nophotos {
+      background-image: url("img/sin-foto.jpg"), linear-gradient(135deg, #78350f, #0f172a);
+    }
+    .card-coverage {
+      background-image: url("img/cobertura.jpg"), linear-gradient(135deg, #134e4a, #0f172a);
+    }
+
+    /* Barra de filtros */
     .controls {
       position: sticky;
       top: 12px;
@@ -285,6 +325,7 @@
       cursor: not-allowed;
     }
 
+    /* Tabla */
     .table-wrap {
       background: var(--card);
       border-radius: var(--radius);
@@ -434,7 +475,7 @@
       <div class="brand">
         <div class="brand-icon">🦜</div>
         <div>
-          <h1>Mi Tablero eBird v3.0</h1>
+          <h1>Mi Tablero eBird v3.1</h1>
           <div class="subtitle">Bitácora de especies y archivo fotográfico</div>
         </div>
       </div>
@@ -451,23 +492,23 @@
     <div class="meta-info" id="lastUpdate">Sin datos cargados todavía.</div>
 
     <section class="stats-grid">
-      <div class="stat-card">
+      <div class="stat-card card-lists">
         <div class="stat-header"><span>Listas</span><span>📋</span></div>
         <div class="stat-value" id="statChecklists">0</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card card-species">
         <div class="stat-header"><span>Especies Totales</span><span>🦅</span></div>
         <div class="stat-value" id="statSpecies">0</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card card-photos">
         <div class="stat-header"><span>Con Foto</span><span>📷</span></div>
         <div class="stat-value" id="statPhotos">0</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card card-nophotos">
         <div class="stat-header"><span>Sin Foto</span><span>🎯</span></div>
         <div class="stat-value" id="statWithoutPhotos">0</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card card-coverage">
         <div class="stat-header"><span>Cobertura</span><span>📈</span></div>
         <div class="stat-value" id="statPct">0%</div>
         <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
@@ -544,9 +585,8 @@
       }
     }
 
-    // Diccionario de provincias/estados en español (Argentina, Sudamérica, España y EE. UU.)
     const STATE_NAMES = {
-      // Argentina
+      // Argentina (ISO 3166-2:AR)
       "AR-A": "Salta", "AR-B": "Buenos Aires", "AR-C": "Ciudad Autónoma de Buenos Aires",
       "AR-D": "San Luis", "AR-E": "Entre Ríos", "AR-F": "La Rioja",
       "AR-G": "Santiago del Estero", "AR-H": "Chaco", "AR-J": "San Juan",
@@ -555,7 +595,19 @@
       "AR-R": "Río Negro", "AR-S": "Santa Fe", "AR-T": "Tucumán",
       "AR-U": "Chubut", "AR-V": "Tierra del Fuego", "AR-W": "Corrientes",
       "AR-X": "Córdoba", "AR-Y": "Jujuy", "AR-Z": "Santa Cruz",
-      // Brasil
+      // Portugal (ISO 3166-2:PT)
+      "PT-01": "Aveiro", "PT-02": "Beja", "PT-03": "Braga", "PT-04": "Braganza",
+      "PT-05": "Castelo Branco", "PT-06": "Coímbra", "PT-07": "Évora", "PT-08": "Faro",
+      "PT-09": "Guarda", "PT-10": "Leiría", "PT-11": "Lisboa", "PT-12": "Portalegre",
+      "PT-13": "Oporto", "PT-14": "Santarém", "PT-15": "Setúbal", "PT-16": "Viana do Castelo",
+      "PT-17": "Vila Real", "PT-18": "Viseu", "PT-20": "Azores", "PT-30": "Madeira",
+      // España (ISO 3166-2:ES)
+      "ES-AN": "Andalucía", "ES-AR": "Aragón", "ES-AS": "Asturias", "ES-CB": "Cantabria",
+      "ES-CE": "Ceuta", "ES-CL": "Castilla y León", "ES-CM": "Castilla-La Mancha", "ES-CN": "Canarias",
+      "ES-CT": "Cataluña", "ES-EX": "Extremadura", "ES-GA": "Galicia", "ES-IB": "Islas Baleares",
+      "ES-MC": "Región de Murcia", "ES-MD": "Comunidad de Madrid", "ES-ML": "Melilla",
+      "ES-NC": "Navarra", "ES-PV": "País Vasco", "ES-RI": "La Rioja", "ES-VC": "Comunidad Valenciana",
+      // Brasil (ISO 3166-2:BR)
       "BR-AC": "Acre", "BR-AL": "Alagoas", "BR-AM": "Amazonas", "BR-AP": "Amapá",
       "BR-BA": "Bahía", "BR-CE": "Ceará", "BR-DF": "Distrito Federal", "BR-ES": "Espírito Santo",
       "BR-GO": "Goiás", "BR-MA": "Maranhão", "BR-MG": "Minas Gerais", "BR-MS": "Mato Grosso del Sur",
@@ -563,27 +615,27 @@
       "BR-PI": "Piauí", "BR-PR": "Paraná", "BR-RJ": "Río de Janeiro", "BR-RN": "Río Grande del Norte",
       "BR-RO": "Rondonia", "BR-RR": "Roraima", "BR-RS": "Río Grande del Sur", "BR-SC": "Santa Catarina",
       "BR-SE": "Sergipe", "BR-SP": "São Paulo", "BR-TO": "Tocantins",
-      // Chile
+      // Chile (ISO 3166-2:CL)
       "CL-AI": "Aysén", "CL-AN": "Antofagasta", "CL-AP": "Arica y Parinacota", "CL-AR": "La Araucanía",
       "CL-AT": "Atacama", "CL-BI": "Biobío", "CL-CO": "Coquimbo", "CL-LI": "O'Higgins",
       "CL-LL": "Los Lagos", "CL-LR": "Los Ríos", "CL-MA": "Magallanes", "CL-ML": "Maule",
       "CL-NB": "Ñuble", "CL-RM": "Región Metropolitana de Santiago", "CL-TA": "Tarapacá", "CL-VS": "Valparaíso",
-      // Uruguay
+      // Uruguay (ISO 3166-2:UY)
       "UY-AR": "Artigas", "UY-CA": "Canelones", "UY-CL": "Cerro Largo", "UY-CO": "Colonia",
       "UY-DU": "Durazno", "UY-FD": "Florida", "UY-FS": "Flores", "UY-LA": "Lavalleja",
       "UY-MA": "Maldonado", "UY-MO": "Montevideo", "UY-PA": "Paysandú", "UY-RN": "Río Negro",
       "UY-RO": "Rocha", "UY-RV": "Rivera", "UY-SA": "Salto", "UY-SJ": "San José",
       "UY-SO": "Soriano", "UY-TA": "Tacuarembó", "UY-TT": "Treinta y Tres",
-      // Paraguay
+      // Paraguay (ISO 3166-2:PY)
       "PY-ASU": "Asunción", "PY-1": "Concepción", "PY-2": "San Pedro", "PY-3": "Cordillera",
       "PY-4": "Guairá", "PY-5": "Caaguazú", "PY-6": "Caazapá", "PY-7": "Itapúa",
       "PY-8": "Misiones", "PY-9": "Paraguarí", "PY-10": "Alto Paraná", "PY-11": "Central",
       "PY-12": "Ñeembucú", "PY-13": "Amambay", "PY-14": "Canindeyú", "PY-15": "Presidente Hayes",
       "PY-16": "Alto Paraguay", "PY-19": "Boquerón",
-      // Bolivia
+      // Bolivia (ISO 3166-2:BO)
       "BO-B": "Beni", "BO-C": "Cochabamba", "BO-H": "Chuquisaca", "BO-L": "La Paz",
       "BO-N": "Pando", "BO-O": "Oruro", "BO-P": "Potosí", "BO-S": "Santa Cruz", "BO-T": "Tarija",
-      // Perú
+      // Perú (ISO 3166-2:PE)
       "PE-AMA": "Amazonas", "PE-ANC": "Áncash", "PE-APU": "Apurímac", "PE-ARE": "Arequipa",
       "PE-AYA": "Ayacucho", "PE-CAJ": "Cajamarca", "PE-CAL": "Callao", "PE-CUS": "Cusco",
       "PE-HUV": "Huancavelica", "PE-HUC": "Huánuco", "PE-ICA": "Ica", "PE-JUN": "Junín",
@@ -591,34 +643,7 @@
       "PE-LOR": "Loreto", "PE-MDD": "Madre de Dios", "PE-MOQ": "Moquegua", "PE-PAS": "Pasco",
       "PE-PIU": "Piura", "PE-PUN": "Puno", "PE-SAM": "San Martín", "PE-TAC": "Tacna",
       "PE-TUM": "Tumbes", "PE-UCA": "Ucayali",
-      // España
-      "ES-AN": "Andalucía", "ES-AR": "Aragón", "ES-AS": "Asturias", "ES-CB": "Cantabria",
-      "ES-CE": "Ceuta", "ES-CL": "Castilla y León", "ES-CM": "Castilla-La Mancha", "ES-CN": "Canarias",
-      "ES-CT": "Cataluña", "ES-EX": "Extremadura", "ES-GA": "Galicia", "ES-IB": "Islas Baleares",
-      "ES-MC": "Región de Murcia", "ES-MD": "Comunidad de Madrid", "ES-ML": "Melilla",
-      "ES-NC": "Navarra", "ES-PV": "País Vasco", "ES-RI": "La Rioja", "ES-VC": "Comunidad Valenciana",
-            // Portugal (ISO 3166-2:PT)
-      "PT-01": "Aveiro",
-      "PT-02": "Beja",
-      "PT-03": "Braga",
-      "PT-04": "Braganza",
-      "PT-05": "Castelo Branco",
-      "PT-06": "Coímbra",
-      "PT-07": "Évora",
-      "PT-08": "Faro",
-      "PT-09": "Guarda",
-      "PT-10": "Leiría",
-      "PT-11": "Lisboa",
-      "PT-12": "Portalegre",
-      "PT-13": "Oporto",
-      "PT-14": "Santarém",
-      "PT-15": "Setúbal",
-      "PT-16": "Viana do Castelo",
-      "PT-17": "Vila Real",
-      "PT-18": "Viseu",
-      "PT-20": "Azores",
-      "PT-30": "Madeira",
-      // Estados Unidos (principales)
+      // Estados Unidos (ISO 3166-2:US)
       "US-AK": "Alaska", "US-AL": "Alabama", "US-AR": "Arkansas", "US-AZ": "Arizona",
       "US-CA": "California", "US-CO": "Colorado", "US-CT": "Connecticut", "US-DC": "Distrito de Columbia",
       "US-DE": "Delaware", "US-FL": "Florida", "US-GA": "Georgia", "US-HI": "Hawái",
@@ -641,7 +666,6 @@
       return stateCode.includes("-") ? stateCode.split("-").slice(1).join("-") : stateCode;
     }
 
-    // Traducción/limpieza de nombres de departamentos/partidos/condados al español
     const COUNTY_TRANSLATIONS = {
       "Capital": "Capital",
       "Autonomous City of Buenos Aires": "Ciudad Autónoma de Buenos Aires",
@@ -656,7 +680,6 @@
     function getCountyName(countyRaw) {
       if (!countyRaw) return "";
       let clean = countyRaw.trim();
-      // Si eBird incluyera un prefijo tipo "AR-X-Punilla", quedarnos con el nombre final
       if (/^[A-Z]{2}-[A-Z0-9]+-/.test(clean)) {
         clean = clean.split("-").slice(2).join("-");
       }
