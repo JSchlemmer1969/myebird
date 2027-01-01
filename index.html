@@ -186,7 +186,7 @@
         <option value="without">Sin foto todavía</option>
       </select>
       <select id="filterCountry">
-        <option value="all">Todos los países/regiones</option>
+        <option value="all">Todos los países</option>
       </select>
     </section>
 
@@ -218,6 +218,16 @@
     };
 
     let photoSet = new Set();
+
+    const regionNames = new Intl.DisplayNames(["es"], { type: "region" });
+    function getCountryName(code) {
+      if (!code) return "";
+      try {
+        return regionNames.of(code.toUpperCase()) || code;
+      } catch {
+        return code;
+      }
+    }
 
     function detectDelimiter(firstLine) {
       const commas = (firstLine.match(/,/g) || []).length;
@@ -326,7 +336,6 @@
           const stateProv = row["State/Province"] || row["Estado/Provincia"] || "";
           const country = stateProv ? stateProv.split("-")[0] : "";
 
-          // Búsqueda flexible de la columna de Macaulay Library
           const mlKey = Object.keys(row).find(k => /ml\s*catalog|cat[aá]logo.*ml/i.test(k));
           const rawML = mlKey ? (row[mlKey] || "") : "";
           const mlTokens = rawML
@@ -383,10 +392,14 @@
       const countries = new Set();
       appState.species.forEach(s => s.countries.forEach(c => countries.add(c)));
 
-      select.innerHTML = `<option value="all">Todos los países (${countries.size})</option>` +
-        [...countries].sort().map(c => `<option value="${c}">${c}</option>`).join("");
+      const sortedCountries = [...countries].sort((a, b) =>
+        getCountryName(a).localeCompare(getCountryName(b), "es")
+      );
 
-      if ([...countries].includes(current)) select.value = current;
+      select.innerHTML = `<option value="all">Todos los países (${sortedCountries.length})</option>` +
+        sortedCountries.map(c => `<option value="${c}">${getCountryName(c)}</option>`).join("");
+
+      if (countries.has(current)) select.value = current;
     }
 
     function togglePhoto(sci) {
@@ -464,7 +477,6 @@
     document.getElementById("filterPhoto").addEventListener("change", render);
     document.getElementById("filterCountry").addEventListener("change", render);
 
-    // Exportar planilla compatible con Excel (.csv con UTF-8 BOM y separador ;)
     document.getElementById("exportPhotosBtn").addEventListener("click", () => {
       const speciesWithPhotos = appState.species.filter(s => photoSet.has(s.sci));
 
@@ -479,7 +491,7 @@
         "Nombre Común",
         "Nombre Científico",
         "Observaciones",
-        "Países/Regiones",
+        "Países",
         "Códigos Macaulay Library"
       ];
 
@@ -489,12 +501,11 @@
           s.common,
           s.sci,
           s.count,
-          (s.countries || []).join(", "),
+          (s.countries || []).map(getCountryName).join(", "),
           (s.mlIds || []).join(", ")
         ].map(escapeCell).join(";"))
       ];
 
-      // \uFEFF asegura que Excel abra bien los acentos y la ñ
       const csvContent = "\uFEFF" + lines.join("\r\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
