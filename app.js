@@ -152,6 +152,26 @@ function getActiveGeoScope() {
   return `${state}|${county}`;
 }
 
+// Inyectar las 5 ilustraciones SVG temáticas en las tarjetas
+function applyCardIllustrations() {
+  const ns = "http://w3.org" + "/2000/svg";
+  const svgs = {
+    ".card-lists": `<svg xmlns="${ns}" viewBox="0 0 320 140"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#065f46"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="320" height="140" fill="url(#g1)"/><circle cx="255" cy="38" r="22" fill="#34d399" fill-opacity="0.28"/><path d="M0 108 Q75 68 155 96 T320 82 L320 140 L0 140 Z" fill="#10b981" fill-opacity="0.3"/><path d="M0 120 Q110 88 210 112 T320 98 L320 140 L0 140 Z" fill="#047857" fill-opacity="0.55"/><path d="M195 45 q6 -6 12 0 q6 -6 12 0 M225 32 q4 -4 8 0 q4 -4 8 0" stroke="#a7f3d0" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.75"/></svg>`,
+    ".card-species": `<svg xmlns="${ns}" viewBox="0 0 320 140"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e3a8a"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="320" height="140" fill="url(#g2)"/><circle cx="270" cy="115" r="55" fill="#3b82f6" fill-opacity="0.24"/><path d="M175 48 q10 -12 20 0 q10 -12 20 0 M215 30 q8 -10 16 0 q8 -10 16 0 M250 56 q9 -11 18 0 q9 -11 18 0 M145 72 q6 -7 12 0 q6 -7 12 0" stroke="#93c5fd" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.8"/></svg>`,
+    ".card-photos": `<svg xmlns="${ns}" viewBox="0 0 320 140"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#047857"/><stop offset="100%" stop-color="#064e3b"/></linearGradient></defs><rect width="320" height="140" fill="url(#g3)"/><circle cx="245" cy="70" r="44" stroke="#6ee7b7" stroke-width="2" stroke-dasharray="6 6" fill="none" opacity="0.55"/><circle cx="245" cy="70" r="28" stroke="#a7f3d0" stroke-width="2.5" fill="#10b981" fill-opacity="0.24"/><path d="M180 106 Q235 94 310 104" stroke="#34d399" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.65"/><path d="M236 88 c0 -12 8 -20 16 -20 c5 0 9 3 11 7 l7 2 l-6 4 c-1 8 -6 15 -14 16 l-6 7 l-4 -7 Z" fill="#d1fae5" opacity="0.85"/></svg>`,
+    ".card-nophotos": `<svg xmlns="${ns}" viewBox="0 0 320 140"><defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#92400e"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="320" height="140" fill="url(#g4)"/><circle cx="248" cy="68" r="36" stroke="#fbbf24" stroke-width="2" fill="none" opacity="0.55"/><path d="M248 24 v12 M248 100 v12 M204 68 h12 M280 68 h12" stroke="#fcd34d" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/><path d="M238 82 c0 -10 7 -17 14 -17 c4 0 8 2 10 6 l6 2 l-5 3 c-1 7 -5 13 -12 14 Z" fill="#fde68a" opacity="0.75"/></svg>`,
+    ".card-coverage": `<svg xmlns="${ns}" viewBox="0 0 320 140"><defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#115e59"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="320" height="140" fill="url(#g5)"/><path d="M0 95 Q80 82 160 95 T320 90 L320 140 L0 140 Z" fill="#14b8a6" fill-opacity="0.3"/><path d="M245 125 Q242 85 235 55 M255 125 Q258 80 266 48 M265 125 Q270 92 278 68" stroke="#5eead4" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.65"/><ellipse cx="235" cy="55" rx="3" ry="8" fill="#99f6e4" opacity="0.75"/><ellipse cx="266" cy="48" rx="3" ry="8" fill="#99f6e4" opacity="0.75"/></svg>`
+  };
+
+  for (const [selector, svg] of Object.entries(svgs)) {
+    const el = document.querySelector(selector);
+    if (el) {
+      el.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    }
+  }
+}
+applyCardIllustrations();
+
 function loadFromStorage() {
   try {
     const savedData = localStorage.getItem(STORAGE_KEY_DATA);
